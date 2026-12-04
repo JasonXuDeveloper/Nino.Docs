@@ -75,6 +75,13 @@ Every reference can be null, whether or not it is annotated (`Guild` and `Guild?
 
 A class with [`trackReferences: true`](/en/docs/v4/reference-tracking) has a reference header instead. A struct is never null, so it has no header: only `T?` gives it one.
 
+The specification illustrates this with a sealed class `Small` with fields `int A` and `string B`.
+
+<Bytes stacked rows={[
+  { title: <code>new Small {'{'} A = 1, B = "a" {'}'}</code>, fields: [{ hex: '01', kind: 'header', label: 'presence byte' }, { hex: '01 00 00 00', kind: 'value', label: 'A = 1' }, { hex: '03 61', kind: 'value', label: 'B = "a" (Latin-1 string)' }] },
+  { title: <code>Small? value = null</code>, fields: [{ hex: '00', kind: 'header', label: 'null' }] },
+]} />
+
 ### Collections [#collections]
 
 When `T` is raw (a primitive, an enum, an unmanaged struct), a `T?` that is the element of a collection is a <Term id="nullable-slot">**slot**</Term> of a fixed size: the memory .NET gives a `Nullable<T>`, which is the presence byte, zeros up to `T`'s alignment, then `T`, all zeros when there is no value. Every element takes the same number of bytes, so the whole collection is one block. This holds in every sequence: arrays, `List<T?>`, `Queue`, `Stack`, `HashSet`, `SortedSet`, `LinkedList`, `Collection<T?>`, the collection interfaces, `Memory<T?>` and `ArraySegment<T?>`, multi-dimensional arrays, the concurrent and immutable collections, and the elements of a lookup's groups.
@@ -94,7 +101,7 @@ The slot is `T`'s alignment plus its size:
 | `decimal` | 24 |
 | `ItemStack` (a `byte` and a `long`: 16 bytes, aligned to 8) | 24 |
 
-Every kind of collection writes the same bytes for the same elements, so a stored member can change between them (`int?[]` to `HashSet<int?>` or `IList<int?>`) without changing the format. Two kinds of `T?` stay single values inside a collection:
+An `int?[]`, a `HashSet<int?>` and an `IList<int?>` all write the count followed by the slots. A stored member can change between them when the elements and their order match. A rectangular array also writes its dimensions, and a lookup writes its group keys. Two kinds of `T?` stay single values inside a collection:
 
 - a `T?` that is not itself the element: a dictionary's values (`Dictionary<int, int?>`), the items of pairs and tuples (`List<(int, int?)>`);
 - a `T?` whose `T` is not raw: a struct that holds references (`List<Badge?>`), `DateTimeOffset?`, a value tuple. Each element is a presence byte, then the value.
