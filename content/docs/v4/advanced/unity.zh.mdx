@@ -40,7 +40,7 @@ OpenUPM 把每个候选版本 rc.N 编号为 preview.(200 + N)，见 [OpenUPM �
 
 OpenUPM 上的包带有签名。Unity 6.3 及以上的 Package Manager 窗口会显示为已签名（"Signed (limited)"，即签名方是你不在其中的组织），不再提示包未签名。签好的 `.tgz` 也附在这个包版本的 [GitHub Release](https://github.com/JasonXuDeveloper/Nino/releases) 上，可以用 **Install package from tarball** 安装。用 Git URL 添加的包没有签名。
 
-包里有 `Nino.Core.dll`、源生成器 `Nino.Generator.dll`（带 `RoslynAnalyzer` 标签，Unity 编译脚本时会运行它）、它的代码修复 `Nino.Generator.CodeFixes.dll`（给 Rider 和 Visual Studio 用）、`Nino.UnityTypes.dll`（下文 [Unity 的类](#unity-classes)的格式化器），以及 Nino.Core 依赖的 `System.Buffers`、`System.Memory` 和 `System.Runtime.CompilerServices.Unsafe` 程序集。
+包里有 `Nino.Core.dll`、源生成器 `Nino.Generator.dll`（带 `RoslynAnalyzer` 标签，Unity 编译脚本时会运行它）、它的代码修复 `Nino.Generator.CodeFixes.dll`（给 Rider 和 Visual Studio 用）、`Nino.UnityTypes.dll`（提供 [Unity 类型](#unity-classes)的格式化器）和 `System.Runtime.CompilerServices.Unsafe.dll`。从 rc.11 起，包里不再带 `System.Buffers.dll` 和 `System.Memory.dll`。Unity 自带 `ArrayPool<T>`、`Span<T>` 和 `Memory<T>`。
 
 `Nino.Core.dll` 是 .NET Standard 2.1 版本。Player Settings 里的 **Api Compatibility Level** 选 **.NET Standard 2.1** 还是 **.NET Framework**，它都能加载：两个级别跑的都是 Unity 自己的类库，都实现了 .NET Standard 2.1。用不了 Nino 的只有 Unity 之外、面向微软 .NET Framework 4.x 的项目（[项目会用到哪个版本](/zh/docs/v4/platforms#which-build)）。
 
@@ -126,7 +126,7 @@ Unity 客户端和 .NET 服务端交换 Nino 数据，两边必须编译同一�
 </Tab>
 <Tab value="预编译 DLL">
 
-构建共享项目，**只**把 `Game.Shared.dll` 复制到 `Assets/Plugins`。DLL 里的格式化器是 .NET 构建生成的，Unity 的生成器不处理 DLL。别从构建输出里复制 `Nino.Core.dll`、`System.Memory.dll` 这些依赖：Unity 包里已经有了，同一个程序集出现两份，Unity 构建会失败。DLL 里生成的代码调用的是构建时的那个 `Nino.Core`，所以构建用的 Nino 版本要和 Unity 包一致，任何一边升级都要重新构建。
+构建共享项目，**只**把 `Game.Shared.dll` 复制到 `Assets/Plugins`。DLL 里的格式化器是 .NET 构建生成的，Unity 的生成器不处理 DLL。Nino 的 DLL 由 Unity 包提供，`Span<T>` 和 `ArrayPool<T>` 由 Unity 提供。再复制依赖会造成同名程序集冲突。DLL 里生成的代码调用的是构建时的那个 `Nino.Core`，所以构建用的 Nino 版本要和 Unity 包一致，任何一边升级都要重新构建。
 
 </Tab>
 </Tabs>

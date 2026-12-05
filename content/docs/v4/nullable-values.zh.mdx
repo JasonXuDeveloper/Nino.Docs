@@ -75,6 +75,13 @@ public sealed class PlayerState
 
 类开了 [`trackReferences: true`](/zh/docs/v4/reference-tracking) 的话，头换成引用头。结构体不会是 null，所以没有头，只有 `T?` 才给它加一个。
 
+下面是规范里密封类 `Small` 的例子，字段为 `int A` 和 `string B`。
+
+<Bytes stacked rows={[
+  { title: <code>new Small {'{'} A = 1, B = "a" {'}'}</code>, fields: [{ hex: '01', kind: 'header', label: '存在字节' }, { hex: '01 00 00 00', kind: 'value', label: 'A = 1' }, { hex: '03 61', kind: 'value', label: 'B = "a" (Latin-1 字符串)' }] },
+  { title: <code>Small? value = null</code>, fields: [{ hex: '00', kind: 'header', label: '没有值' }] },
+]} />
+
 ### 集合 [#collections]
 
 `T` 是原始值（基元类型、枚举、非托管结构体）时，集合里的每个 `T?` 都是一个固定大小的<Term id="nullable-slot">**槽位**</Term>，也就是 .NET 里 `Nullable<T>` 的内存：先是存在字节，接着用零补到 `T` 的对齐，然后是 `T`；没有值时整个槽位全为零。有没有值，每个元素占的字节数都一样，整个集合就是一整块。所有序列都这样写：数组、`List<T?>`、`Queue`、`Stack`、`HashSet`、`SortedSet`、`LinkedList`、`Collection<T?>`、各种集合接口、`Memory<T?>` 和 `ArraySegment<T?>`、多维数组、并发集合和不可变集合，还有 lookup 里每一组的元素。
@@ -94,7 +101,7 @@ public sealed class PlayerState
 | `decimal` | 24 |
 | `ItemStack`（一个 `byte` 加一个 `long`：16 字节，按 8 对齐） | 24 |
 
-元素相同，换哪种集合写出的字节都一样，所以已经存了数据的成员可以在各种集合之间改声明（`int?[]` 改成 `HashSet<int?>` 或 `IList<int?>`），格式不变。集合里有两种 `T?` 仍按单个值写：
+`int?[]`、`HashSet<int?>` 和 `IList<int?>` 都先写元素个数，再写槽位。元素和顺序相同时，成员在这些类型之间改声明，二进制格式不变。多维数组还会记录各维长度，lookup 还会记录分组的键。集合里有两种 `T?` 仍按单个值写：
 
 - `T?` 本身不是元素：字典的值（`Dictionary<int, int?>`）、键值对和元组的项（`List<(int, int?)>`）；
 - `T` 不是原始值：含引用的结构体（`List<Badge?>`）、`DateTimeOffset?`、值元组。每个元素一个存在字节，然后是值。
