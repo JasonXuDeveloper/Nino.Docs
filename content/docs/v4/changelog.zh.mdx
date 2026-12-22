@@ -17,6 +17,8 @@ icon: RotateCcwClock
 - **Unity 包移除两个程序集**。包里不再带 `System.Buffers.dll` 和 `System.Memory.dll`。Unity 自带 `ArrayPool<T>`、`Span<T>` 和 `Memory<T>`，两种 API Compatibility Level 都能用。见 [Unity 安装](/zh/docs/v4/advanced/unity#setup)。
 - **自定义块格式化器**。实现了 `INinoFixedSizeFormatter<T>` 或 `INinoBlockFormatter<T>` 的格式化器，改为在 `INinoFormatter<T>` 上实现原来的成员。普通的 `Serialize` / `Deserialize` 格式化器可以照旧使用。写出的字节不变（[#393](https://github.com/JasonXuDeveloper/Nino/pull/393)）。
 - **重新生成 Go 和 TypeScript 的 union 绑定**。Go 中原来装箱的分支现在用具体指针，例如 `&ChoiceInt32{Value: 42}` 和 `case *ChoiceInt32`。TypeScript 中，每种运行时类型检查命中的第一个分支直接用值，同样命中该检查的其他分支保留 `{ case, value }` 标签。分支的类型 ID 和负载字节不变（[#387](https://github.com/JasonXuDeveloper/Nino/issues/387)）。
+- **读入已有的 `ObservableCollection<T>` 时只发一次 `Reset`**（连同 `Count` 和 `Item[]`），不再是先 `Reset`、再逐个元素发 `Add`。靠 `Add` 事件自己维护副本的处理函数，收到 `Reset` 时要重新读一遍集合。见[可观察集合](/zh/docs/v4/pooling#observable-collections)（[#582](https://github.com/JasonXuDeveloper/Nino/pull/582)）。
+- **读入长度相同的 `ArraySegment<T>` 时直接覆盖原数组**，不再分配新数组，和 `T[]`、`Memory<T>` 一致。见[不要缓存数组](/zh/docs/v4/pooling#do-not-keep-the-array)（[#582](https://github.com/JasonXuDeveloper/Nino/pull/582)）。
 
 ### 二进制格式 [#wire-format-4]
 
