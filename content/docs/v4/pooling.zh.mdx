@@ -29,7 +29,7 @@ Nino 有三种办法避免为读到的数据分配内存。它们解决的问题
 `NinoDeserializer.Deserialize(data, ref value)`（自己创建 `Reader` 时用 `Deserialize(ref reader, ref value)`）会原地填充已有的值：
 
 - **目标为 `null`：** 创建新实例，来源见[实例从哪里来](#where-instances-come-from)。
-- **已有实例且类型匹配：** 原地填充。列表和数组按索引复用元素，长度与数据相同的 `Memory<T>` 也一样（读入它的数组）；字典按键合并（每个值读入这个键当前对应的值，数据里没有的键直接删除）。
+- **已有实例且类型匹配：** 原地填充。列表和数组按索引复用元素，长度与数据相同的 `Memory<T>` 和 `ArraySegment<T>` 也一样（直接写进它们那一段数组）；字典按键合并（每个值读入这个键当前对应的值，数据里没有的键直接删除）。
 - **字符串：** 已有实例或池化实例中的字符串（成员、列表和数组的元素、字典里已有键的值）与数据内容相同时会直接保留，只有内容变化的字符串才读成新实例。`[NinoUtf8]` 字符串只有文本为 ASCII 时才会保留，非 ASCII 的 UTF-8 文本每次都解码成新字符串。
 - **需要重新创建的类型**（标记了 `[NinoConstructor]`，或成员在构造后无法再赋值：构造函数参数、`init` 属性、只读属性或 `readonly` 字段）：创建新实例，丢弃旧实例。参见[重新创建的类型](/zh/docs/v4/constructors#re-created-types)。
 
@@ -41,6 +41,36 @@ while (transport.TryReceive(out ReadOnlyMemory<byte> message)) // 接收缓冲�
     Apply(snapshot);
 }
 ```
+
+### 不要缓存数组 [#do-not-keep-the-array]
+
+会反复读入的数组，不要自己另存一份引用，也不要存它的切片。长度相同时，下一次读取会直接覆盖这个数组；长度不同时会换成新数组，你手里的引用看到的还是旧数据。每次读完，再从 `ref` 传入的变量里取数组：
+
+```csharp
+ArraySegment<int> segment = default;
+NinoDeserializer.Deserialize(first, ref segment);
+
+// 错误：把数组缓存到下一次读取之后
+int[] cached = segment.Array;
+NinoDeserializer.Deserialize(second, ref segment);
+Use(cached);
+
+// 正确：每次读完再从 segment 取
+NinoDeserializer.Deserialize(second, ref segment);
+Use(segment.Array, segment.Offset, segment.Count);
+```
+
+`T[]` 和 `Memory<T>` 也是如此。想在下一次读取之后继续用这些元素，就复制一份（`segment.ToArray()`）。
+
+Nino 创建的都是普通数组，不是从池里租的，不用归还。如果数组是你自己租来的，归还时要还你租的那个，不要还 `segment.Array`，因为读取时可能已经换成了新数组。归还之后也不要再用这个 segment。
+
+### 可观察集合 [#observable-collections]
+
+读入已有的 `ObservableCollection<T>` 时，Nino 先把集合整个填好，再通知订阅者一次：`Count`、`Item[]`，以及一个 `Reset` 类型的 `CollectionChanged`。数据绑定会照常刷新。已有的类元素会原地更新，订阅者看到的还是同一批对象，只是值变了。
+
+- **靠 `Add` 事件自己维护副本的处理函数**，收到 `Reset` 时要重新读一遍集合。
+- **读取期间修改这个集合**（在构造函数或回调里）会抛异常。
+- **它的派生类型**，以及 Unity 中的所有 `ObservableCollection<T>`，仍然是先发一次 `Reset`，再逐个元素发 `Add`。
 
 ## 实例从哪里来 [#where-instances-come-from]
 

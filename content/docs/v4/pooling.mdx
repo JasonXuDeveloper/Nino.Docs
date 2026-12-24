@@ -30,7 +30,7 @@ Most hot paths use the first two together: deserialize by `ref` into the root, a
 `NinoDeserializer.Deserialize(data, ref value)` (or `Deserialize(ref reader, ref value)` with your own `Reader`) populates an existing value in place:
 
 - **`null` target:** a new instance is created; see [Where Instances Come From](#where-instances-come-from).
-- **Existing instance of the right type:** populated in place. Lists and arrays reuse their elements by index, and so does a `Memory<T>` whose length matches the data (its array is read into); dictionaries are merged by key (each value is read into the value its key already maps to, and keys missing from the data are removed).
+- **Existing instance of the right type:** populated in place. Lists and arrays reuse their elements by index, and so does a `Memory<T>` or an `ArraySegment<T>` whose length matches the data (its part of the array is read into); dictionaries are merged by key (each value is read into the value its key already maps to, and keys missing from the data are removed).
 - **Strings** in an existing or pooled instance (members, list and array elements, values of keys already in a dictionary) are kept when the data holds the same text; only a string whose text changed is read into a new one. A `[NinoUtf8]` string is kept only when its text is ASCII: non-ASCII UTF-8 text is decoded into a new string every time.
 - **Re-created types** (a `[NinoConstructor]`, or members that cannot be assigned after construction: constructor parameters, `init`-only, get-only or `readonly` members) get a new instance, and the old one is dropped. See [Re-created Types](/en/docs/v4/constructors#re-created-types).
 
@@ -42,6 +42,36 @@ while (transport.TryReceive(out ReadOnlyMemory<byte> message)) // a view of the 
     Apply(snapshot);
 }
 ```
+
+### Do Not Keep the Array [#do-not-keep-the-array]
+
+Do not keep your own reference to an array that you read into again, nor a slice of it. When the length matches, the next read overwrites that array; when it differs, the value gets a new array and your reference still shows the old elements. Take the array from the `ref` value after each read:
+
+```csharp
+ArraySegment<int> segment = default;
+NinoDeserializer.Deserialize(first, ref segment);
+
+// Wrong: the array is kept across the next read
+int[] cached = segment.Array;
+NinoDeserializer.Deserialize(second, ref segment);
+Use(cached);
+
+// Right: taken from the segment after each read
+NinoDeserializer.Deserialize(second, ref segment);
+Use(segment.Array, segment.Offset, segment.Count);
+```
+
+The same goes for a `T[]` and a `Memory<T>`. To keep the elements past the next read, copy them (`segment.ToArray()`).
+
+The arrays Nino creates are ordinary ones, never rented, so there is nothing to return. If you rented the array yourself, return the one you rented, not `segment.Array`: the read may have replaced it. Do not use the segment after that.
+
+### Observable Collections [#observable-collections]
+
+Reading into an existing `ObservableCollection<T>` fills it first, then notifies its subscribers once: `Count`, `Item[]` and a `CollectionChanged` with `Reset`. Data bindings follow it. Existing class elements are updated in place, so subscribers see the same objects with new values.
+
+- **A handler that keeps its own copy from `Add` events** must read the collection again on `Reset`.
+- **Changing the collection during the read** (from a constructor or a callback) throws.
+- **Collections derived from it**, and every one in Unity, still get a `Reset` followed by an `Add` per element.
 
 ## Where Instances Come From
 

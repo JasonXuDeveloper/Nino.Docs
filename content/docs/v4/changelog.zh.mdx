@@ -17,6 +17,8 @@ icon: RotateCcwClock
 - **Unity 包移除两个程序集**。包里不再带 `System.Buffers.dll` 和 `System.Memory.dll`。Unity 自带 `ArrayPool<T>`、`Span<T>` 和 `Memory<T>`，两种 API Compatibility Level 都能用。见 [Unity 安装](/zh/docs/v4/advanced/unity#setup)。
 - **自定义块格式化器**。实现了 `INinoFixedSizeFormatter<T>` 或 `INinoBlockFormatter<T>` 的格式化器，改为在 `INinoFormatter<T>` 上实现原来的成员。普通的 `Serialize` / `Deserialize` 格式化器可以照旧使用。写出的字节不变（[#393](https://github.com/JasonXuDeveloper/Nino/pull/393)）。
 - **重新生成 Go 和 TypeScript 的 union 绑定**。Go 中原来装箱的分支现在用具体指针，例如 `&ChoiceInt32{Value: 42}` 和 `case *ChoiceInt32`。TypeScript 中，每种运行时类型检查命中的第一个分支直接用值，同样命中该检查的其他分支保留 `{ case, value }` 标签。分支的类型 ID 和负载字节不变（[#387](https://github.com/JasonXuDeveloper/Nino/issues/387)）。
+- **读入已有的 `ObservableCollection<T>` 时只发一次 `Reset`**（连同 `Count` 和 `Item[]`），不再是先 `Reset`、再逐个元素发 `Add`。靠 `Add` 事件自己维护副本的处理函数，收到 `Reset` 时要重新读一遍集合。见[可观察集合](/zh/docs/v4/pooling#observable-collections)（[#582](https://github.com/JasonXuDeveloper/Nino/pull/582)）。
+- **读入长度相同的 `ArraySegment<T>` 时直接覆盖原数组**，不再分配新数组，和 `T[]`、`Memory<T>` 一致。见[不要缓存数组](/zh/docs/v4/pooling#do-not-keep-the-array)（[#582](https://github.com/JasonXuDeveloper/Nino/pull/582)）。
 
 ### 二进制格式 [#wire-format-4]
 
@@ -38,6 +40,7 @@ rc.11 对应二进制格式规范 4.7。前两项涉及的 rc.10 数据需要读
 
 ### 性能 [#performance-6]
 
+- **预取不再需要设置**。对象散落在内存中的大集合会自动预取，现在也包括集合（set）和字典的值，Unity 在 Arm64 上同样生效。MSBuild 属性 `NinoPrefetchLargeCollections` 不再起作用，可以删掉。见[散落在内存中的大型集合](/zh/docs/v4/advanced/type-design#large-collections)。
 - **原始可空值**。一个 `T?` 一次预留就能完成读写。任何集合里的可空槽位、原始结构体里的可空字段，都可以在拷贝时顺带清零填充和空值。对于 17 字节起的槽位，GitHub runner 上的序列化速度是改动前的 1.5–1.6×（EPYC 7763，AVX2）和 1.8×（Neoverse-N2，运行 43869481647、43894580385）。在 EPYC 9V45 和 Neoverse-N2 上，`Queue<int?>` 的序列化速度是 MemoryPack 的 87× 和 69×，`HashSet<int?>` 是 33× 和 29×，`LinkedList<int?>` 是 3.6× 和 8.1×（运行 47325553376，按 runner 顺序列出）。
 - **`NinoNullable<T>`** 直接拷贝自己的内存。在 EPYC 9V45 上，同一轮测试里 Nino 写 `int` 和 `Vec3` 可空数组分别耗时 37 ns 和 118 ns，MemoryPack 的 `SafeNullable<T>` 分别耗时 51 ns 和 156 ns。读数组的速度是 MemoryPack 的 1.0–1.2×。`decimal` 数组写入分别耗时 429 ns 和 327 ns（运行 47325553376）。在 EPYC 9V45 上，`Memory<int?>`、`Vec3?[]` 和 `Collection<int?>` 的 NinoNullable 写入路径会在有 4K 别名冲突时反向拷贝，耗时少 31–33%。
 - **带引用的结构体**。包含字符串或集合等引用的 `[NinoType]` 结构体，在没有类主体或自定义格式化器时，用局部读取器和写入器处理主体。较小的主体直接内联。GitHub runner 上，100 个 `ManagedStruct?` 在 EPYC 7763、EPYC 9V74 和 Neoverse-N2 上的写入耗时依次从 1,056、644、762 ns 降至 437、287、309 ns，读取从 1,615、1,240、1,824 ns 降至 1,202、909、1,428 ns。

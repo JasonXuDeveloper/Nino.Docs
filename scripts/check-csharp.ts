@@ -749,6 +749,15 @@ function main() {
     diagnostics.set(`${file}:${line}:${id}:${message}`, diagnostic);
   }
 
+  // Failed before the compiler ran (restore, a missing project): no fence was compiled, so none may be reported on.
+  if (build.status !== 0 && diagnostics.size === 0) {
+    console.error(output);
+    console.error(
+      `dotnet build failed with exit code ${build.status} before it compiled a fence.`,
+    );
+    process.exit(1);
+  }
+
   const fenceAt = (file: string, line: number) =>
     fences
       .get(resolve(file))
