@@ -94,23 +94,16 @@ The methods `Writer` and `Reader` offer: [Writer and Reader](/en/docs/v4/custom-
 
 Each element of a `T[]` or `List<T>` of classes is an object of its own on the heap. While the collection's order is the order its objects were allocated in, the CPU's hardware prefetcher fetches the next ones before the loop needs them. Once objects were replaced, shuffled or sorted after they were created, each element is a cache miss the hardware cannot predict, and on a collection larger than the cache the loop spends most of its time waiting for memory.
 
-The MSBuild property `NinoPrefetchLargeCollections` makes Nino fetch those objects ahead itself (software prefetch), in the project that makes the calls:
+Nino fetches such objects ahead by itself (software prefetch). There is nothing to turn on:
 
-```xml title="MyApp.csproj"
-<PropertyGroup>
-  <NinoPrefetchLargeCollections>true</NinoPrefetchLargeCollections>
-</PropertyGroup>
-```
+- **The generator decides which types can gain.** A class whose body holds strings, collections or other objects, or varies in size, can. A class of fixed-size fields only, or a base whose subtypes are all like that, gets no prefetching on writes: the CPU already overlaps those loads.
+- **The runtime decides per collection.** It prefetches only when the collection is large for the CPU's last-level cache and its first objects are not in allocation order. Every other collection takes the ordinary loop.
+- **It covers** writing arrays, lists, sets and dictionary values, and reading into an existing collection whose objects are reused. Reading into a new collection has no scattered objects to fetch, and reads with `NinoSettings.Untrusted` do not prefetch.
+- **It runs** on .NET 8 or later on x64 and Arm64. The .NET Standard 2.1 build, which Unity uses, does it on Arm64. It is off in WebAssembly.
 
-With it set, these calls prefetch:
+The bytes are the same either way, and prefetching never runs your code: it reads only fields and auto-properties no override can replace.
 
-- `NinoSerializer.Serialize(collection)`, with or without an `IBufferWriter<byte>`, and `NinoDeserializer.Deserialize(bytes, ref collection)` into an existing collection holding as many elements (its objects are reused, so the scattered ones are read into);
-- where `collection` is a `T[]` or `List<T>` of a non-generic `[NinoType]` class (an abstract base included) that is not [fixed-size](/en/docs/v4/performance#fixed-size-types), written or read directly (not as a member of another type) through a call the [interceptors](/en/docs/v4/advanced/high-performance#per-call-overhead) route (a project built with the .NET 8 SDK or later), running on .NET 8 or later on x64 or Arm64;
-- and only when the collection takes more than a quarter of the CPU's last-level cache and its first objects are not in allocation order. Every other collection is written and read as without the property.
-
-The bytes are the same either way, and prefetching never runs your code: it reads only fields and auto-properties no override can replace. Set it when a hot path serializes such collections, and [measure](/en/docs/v4/advanced/high-performance#measure) it on your data: collections that fit in the cache, or whose objects are still in allocation order, gain nothing. Unity projects are unaffected: Unity compiles with the generator's Roslyn 4.3 build, which has no interceptors, so the property does nothing there.
-
-**Cost:** without the property (the default), nothing: the generated code has no prefetch in it. With it, each top-level call of such a collection tests its length before its loop, which made calls on short collections a few percent slower in our benchmarks, so set it only in projects that handle such collections.
+If a project still sets `NinoPrefetchLargeCollections`, remove the property: it has no effect since rc.11.
 
 ## Next Steps [#next-steps]
 
