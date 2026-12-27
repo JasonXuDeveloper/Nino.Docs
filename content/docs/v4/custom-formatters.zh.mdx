@@ -309,6 +309,7 @@ public sealed class Trade
 | `NullableArrayFormatter<T>`、`NullableListFormatter<TList, T>` | 原始 `T` 的 `T?[]`、`List<T?>` | 每个元素一个槽位：和 `ArrayFormatter` 配 `UnmanagedNullableFormatter` 的字节相同，和配 `NullableFormatter` 的不同 |
 | `ArraySegmentFormatter<T, TF>` | `ArraySegment<T>` | 和数组一样；长度相同时读入它原来那一段，否则读成新数组 |
 | `Array2DFormatter<T, TF>`、`Array3DFormatter<T, TF>`、`Array4DFormatter<T, TF>` | `T[,]`、`T[,,]`、`T[,,,]` | 各维长度（第一个为 `-1` 表示 `null`），然后按行优先顺序写元素 |
+| `HigherRankArrayFormatter<TArray, T, TF>` | 5 到 32 维数组，`TArray` 是数组类型 | 同上 |
 | `ListFormatter<TList, T, TF>`、`UnmanagedListFormatter<TList, T>` | `List<T>` 或它的派生类 | 个数（`null` 写 `-1`），然后是元素；非托管版整块写 |
 | `HashSetFormatter<TSet, T, TF>` | `HashSet<T>` 或它的派生类 | 个数，然后是元素 |
 | `QueueFormatter<T, TF>`、`QueueFormatter<TQueue, T, TF>` | `Queue<T>` 或它的派生类 | 个数，然后从队头到队尾 |
@@ -321,8 +322,13 @@ public sealed class Trade
 | `DictionaryFormatter<TKey, TValue, TKF, TVF>`、`DictionaryFormatter<TDictionary, TKey, TValue, TKF, TVF>` | `Dictionary<TKey, TValue>` 或它的派生类 | 个数，然后是一对对键和值 |
 | `DictionaryLikeFormatter<TDictionary, TKey, TValue, TKF, TVF>` | Nino 能创建的任意 `IDictionary<TKey, TValue>` 类（`SortedDictionary`、`SortedList`、`ConcurrentDictionary`、你自己的字典） | 个数，然后是键值对 |
 | `InterfaceDictionaryFormatter<TInterface, TKey, TValue, TKF, TVF>` | `IDictionary<TKey, TValue>`、`IReadOnlyDictionary<TKey, TValue>`、`ReadOnlyDictionary<TKey, TValue>` | 个数，然后是键值对；读成 `Dictionary<TKey, TValue>` |
+| `FrozenSetFormatter<T, TF>`、`FrozenDictionaryFormatter<TKey, TValue, TKF, TVF>` | `FrozenSet<T>`、`FrozenDictionary<TKey, TValue>`（只在 `net8.0` 和 `net10.0` 版本里） | 个数，然后是元素或键值对 |
+| `ReadOnlySetFormatter<T, TF>`、`OrderedDictionaryFormatter<TKey, TValue, TKF, TVF>` | `ReadOnlySet<T>`、`OrderedDictionary<TKey, TValue>`（只在 `net10.0` 版本里） | 个数，然后按顺序写元素或键值对 |
+| `DictionaryKeysFormatter<TKey, TValue, TKF>`、`DictionaryValuesFormatter<TView, TValue, TVF>`、`PriorityQueueItemsFormatter<TElement, TPriority, TEF, TPF>` | 字典和 `PriorityQueue` 的[视图](/zh/docs/v4/types#views) | 个数，然后是元素；值的视图读不回来 |
+| `LegacySequenceFormatter<T>`、`LegacyDictionaryFormatter<T>`、`LegacyCollectionBaseFormatter<T>`、`LegacyDictionaryBaseFormatter<T>` | 元素是 `object` 的[非泛型集合](/zh/docs/v4/types#non-generic-collections) | 个数，然后把每个元素（或键和值）按 `object` 写 |
+| `StringCollectionFormatter`、`StringDictionaryFormatter`、`NameValueCollectionFormatter` | 对应的类型 | 个数，然后是字符串 |
 | `KeyValuePairFormatter<TKey, TValue, TKF, TVF>` | `KeyValuePair<TKey, TValue>` | 键，然后是值 |
-| `ValueTupleFormatter<T1, ..., TF1, ...>`、`TupleFormatter<T1, ..., TF1, ...>` | 值元组（8 项及以上通过 `TRest`）、1 到 7 项的 `Tuple` | 按顺序写各项；`Tuple` 前面多一个存在字节 |
+| `ValueTupleFormatter<T1, ..., TF1, ...>`、`TupleFormatter<T1, ..., TF1, ...>` | 值元组和 `Tuple`（8 项及以上通过 `TRest`） | 按顺序写各项；`Tuple` 前面多一个存在字节 |
 | `PriorityQueueFormatter<TElement, TPriority, TEF, TPF>` | `PriorityQueue<TElement, TPriority>`（只在 `net8.0` 和 `net10.0` 版本里） | 个数，然后按堆的顺序写元素和优先级 |
 | `LazyFormatter<T, TF>` | `Lazy<T>` | 存在字节，然后是值（还没创建的会先创建） |
 | `MemoryFormatter<T, TF>`、`ReadOnlyMemoryFormatter<T, TF>`、`ReadOnlySequenceFormatter<T, TF>` | `Memory<T>`、`ReadOnlyMemory<T>`、`ReadOnlySequence<T>` | 和由这些元素组成的 `T[]` 字节相同 |

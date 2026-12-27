@@ -226,6 +226,24 @@ public class ChatMessage
 
 The attribute applies to every string the member's own formatter writes: the member itself, and the `string` elements, keys, values and tuple items of a collection or tuple member (`List<string>`, `string[]`, `Dictionary<string, int>`, `(string, int)`). Strings inside a nested `[NinoType]` keep that type's own encoding. Where the attribute changes nothing (a member that holds no strings, one a `[NinoMemberFormatter]` writes, or one that is never serialized) the analyzer reports warning [NINO030](/en/docs/v4/analyzers#nino030), and on an interface member [NINO033](/en/docs/v4/analyzers#nino033): put it on the implementing member. `[NinoUtf8]` is the one way to ask for UTF-8; a hand-written `[NinoMemberFormatter(typeof(Utf8StringFormatter))]` is read as it (NINO031).
 
+To write only part of a member's type as UTF-8, wrap that part in a `[NinoType]` of its own and mark the string in it. In a dictionary, for example, the values can be UTF-8 while the keys keep the default encoding:
+
+```csharp
+[NinoType]
+public struct ChatLine
+{
+    [NinoUtf8] public string Text;
+}
+
+[NinoType]
+public class ChatLog
+{
+    public Dictionary<string, ChatLine> Lines;   // Text is UTF-8, the keys are not // [!code highlight]
+}
+```
+
+A struct with one member writes nothing but that member, so the wrapper takes no bytes of its own.
+
 Writer and reader must agree: data written as UTF-8 cannot be read by a type that declares the member without `[NinoUtf8]`. A UTF-8 string is written with its length in chars and its length in bytes, so the reader allocates the string at its final size and transcodes exactly its bytes into it in one pass (see [Strings](/en/docs/v4/wire-format#strings)).
 
 ## Structs

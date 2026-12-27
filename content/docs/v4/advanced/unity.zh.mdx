@@ -40,7 +40,7 @@ OpenUPM 把每个候选版本 rc.N 编号为 preview.(200 + N)，见 [OpenUPM �
 
 OpenUPM 上的包带有签名。Unity 6.3 及以上的 Package Manager 窗口会显示为已签名（"Signed (limited)"，即签名方是你不在其中的组织），不再提示包未签名。签好的 `.tgz` 也附在这个包版本的 [GitHub Release](https://github.com/JasonXuDeveloper/Nino/releases) 上，可以用 **Install package from tarball** 安装。用 Git URL 添加的包没有签名。
 
-包里有 `Nino.Core.dll`、源生成器 `Nino.Generator.dll`（带 `RoslynAnalyzer` 标签，Unity 编译脚本时会运行它）、它的代码修复 `Nino.Generator.CodeFixes.dll`（给 Rider 和 Visual Studio 用）、`Nino.UnityTypes.dll`（提供 [Unity 类型](#unity-classes)的格式化器）和 `System.Runtime.CompilerServices.Unsafe.dll`。从 rc.11 起，包里不再带 `System.Buffers.dll` 和 `System.Memory.dll`。Unity 自带 `ArrayPool<T>`、`Span<T>` 和 `Memory<T>`。
+包里有 `Nino.Core.dll`、源生成器 `Nino.Generator.dll`（带 `RoslynAnalyzer` 标签，Unity 编译脚本时会运行它）、它的代码修复 `Nino.Generator.CodeFixes.dll`（给 Rider 和 Visual Studio 用）、`Nino.UnityTypes.dll`（提供 [Unity 类型](#unity-classes)的格式化器）和 `System.Runtime.CompilerServices.Unsafe.dll`。`ArrayPool<T>`、`Span<T>` 和 `Memory<T>` 用的是 Unity 自带的类库，两种 API Compatibility Level 都有，所以包里没有 `System.Buffers.dll` 和 `System.Memory.dll`。
 
 `Nino.Core.dll` 是 .NET Standard 2.1 版本。Player Settings 里的 **Api Compatibility Level** 选 **.NET Standard 2.1** 还是 **.NET Framework**，它都能加载：两个级别跑的都是 Unity 自己的类库，都实现了 .NET Standard 2.1。用不了 Nino 的只有 Unity 之外、面向微软 .NET Framework 4.x 的项目（[项目会用到哪个版本](/zh/docs/v4/platforms#which-build)）。
 
@@ -191,10 +191,11 @@ Unity 跑的是 `Nino.Core` 的 netstandard2.1 构建，里面没有硬件内部
 | Permute | 读写这几类元素的数组和列表：值元组、`KeyValuePair`、字节和内存布局不一样的 `[NinoType]` 结构体（有填充，或含元组、键值对成员）；以及复制带填充的原始结构体数组，复制时顺带把填充清零。每个值最多 64 字节。在支持 AVX2 的 x64 CPU 上，16 字节以内的值一个 32 字节向量能放两个或更多 | 2 个值（带填充的原始结构体：16 个；AVX2：256 个） |
 | Interleave32 | 写入键和值都是四字节原始值的 `SortedList`（如 `SortedList<int, float>`）：把键数组和值数组交错成键值对，一次 16 字节（AVX2 上 32 字节） | 16 对 |
 | NormalizeBoolSlots | 读写 `bool?` 的数组和列表：检查每个槽位的值，为 null 的槽位把值字节清零，一次 16 字节（AVX2 上 32 字节） | 读取 16 个值，写入 32 个 |
+| NullableSlots | 读写元素是 `T?`、[槽位](/zh/docs/v4/nullable-values#collections)为 2、4、8、16 或 24 字节的集合（`short?`、`int?`、`long?`、`decimal?`）：写入时把填充和空值清零，读取时检查存在字节，一次 16 字节（AVX2 上 32 字节） | 32 个值 |
 | Narrow、Widen | 读写单字节（Latin-1）形式的字符串，ASCII 也算：一次 16 个字符 | 16 个字符 |
 | NarrowAscii、WidenAscii | 读写 [`[NinoUtf8]` 字符串](/zh/docs/v4/defining-types#string-encoding)：开头一段 ASCII 文本（到第一个非 ASCII 字符为止），一次 16 个字符；剩下的交给编码器（或严格的解码器），所以无效 UTF-8 的拒绝方式和没有 Burst 时完全一样 | 16 个字符 |
 
-更短的数组和字符串照旧走标量路径，因为调用内核的开销比它省下的还多：这些阈值就是在 Unity 2022.3 和 6000.3 的 IL2CPP Player 里实测内核开始变快的长度（Interleave32 和 NormalizeBoolSlots 的阈值是 `Nino.Core` 对所有宿主定的下限）。`Nino.Core` 把每个内核的 Burst 函数指针存在静态字段里，直接调用，这是调用 Burst 代码最省的方式：长度和阈值比一次，然后调用，中间没有对象，也没有虚调用（运行时调用不了 Burst 函数指针时，一个内核也不注册）。没有填充的原始结构体数组（`Vector3[]`、`Color32[]`、你自己的非托管结构体）有没有 Burst 都是一次内存复制。
+更短的数组和字符串照旧走标量路径，因为调用内核的开销比它省下的还多：这些阈值就是在 Unity 2022.3 和 6000.3 的 IL2CPP Player 里实测内核开始变快的长度（Interleave32、NormalizeBoolSlots 和 NullableSlots 的阈值是 `Nino.Core` 对所有宿主定的下限）。`Nino.Core` 把每个内核的 Burst 函数指针存在静态字段里，直接调用，这是调用 Burst 代码最省的方式：长度和阈值比一次，然后调用，中间没有对象，也没有虚调用（运行时调用不了 Burst 函数指针时，一个内核也不注册）。没有填充的原始结构体数组（`Vector3[]`、`Color32[]`、你自己的非托管结构体）有没有 Burst 都是一次内存复制。
 
 <UnityHighlights lang="zh" />
 
@@ -225,7 +226,7 @@ NinoBurst.Register(NinoBurst.Ssse3); // 让支持 AVX2 的 CPU 只用 16 字节�
 
 ### WebGL [#webgl-kernels]
 
-Burst 编译不了 WebGL，所以 Unity 包为 WebGL 另备了一套同样的内核（Interleave32 和 NormalizeBoolSlots 除外），用 C 和 WebAssembly SIMD 写成（`Nino.WebGL`，由 Unity 编译进 Player，什么都不用装）。Player 用 WebAssembly SIMD 构建时，它们在启动时注册；不带 SIMD 的 Player 继续走标量路径：
+Burst 编译不了 WebGL，所以 Unity 包为 WebGL 另备了一套同样的内核（Interleave32、NormalizeBoolSlots 和 NullableSlots 除外），用 C 和 WebAssembly SIMD 写成（`Nino.WebGL`，由 Unity 编译进 Player，什么都不用装）。Player 用 WebAssembly SIMD 构建时，它们在启动时注册；不带 SIMD 的 Player 继续走标量路径：
 
 - **Unity 6**：打开 **Player Settings > Publishing Settings > Target WebAssembly 2023**（`PlayerSettings.WebGL.wasm2023`），整个 Player 就带 SIMD 构建。
 - **Unity 2022.3** 没有这个设置。在 **Player Settings > Other Settings > Additional IL2CPP Arguments** 里加上 `--compiler-flags=-msimd128`。这样构建的 Player 要求浏览器支持 WebAssembly SIMD：Chrome 91、Firefox 89、Safari 16.4 或更高版本；而 Unity 2022.3 本身支持到 Safari 15，所以玩家里还有人用更老的 Safari，就别开。

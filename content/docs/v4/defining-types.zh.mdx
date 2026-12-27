@@ -226,6 +226,24 @@ public class ChatMessage
 
 `[NinoUtf8]` 作用于这个成员的格式化器直接写出的每个字符串：成员本身，以及集合或元组成员里的 `string` 元素、键、值和元组项（`List<string>`、`string[]`、`Dictionary<string, int>`、`(string, int)`）。嵌套的 `[NinoType]` 里的字符串，仍按那个类型自己的设置编码。它不起作用时（成员不含字符串、由 `[NinoMemberFormatter]` 写出，或者根本不序列化），分析器报警告 [NINO030](/zh/docs/v4/analyzers#nino030)；标在接口成员上时报 [NINO033](/zh/docs/v4/analyzers#nino033)，应该标在实现成员上。要 UTF-8 就用 `[NinoUtf8]`，这是唯一的写法；手写的 `[NinoMemberFormatter(typeof(Utf8StringFormatter))]` 会被当作它处理（NINO031）。
 
+如果成员的类型里只有一部分要写 UTF-8，就把这部分单独包成一个 `[NinoType]`，在里面的字符串上标 `[NinoUtf8]`。比如字典的值用 UTF-8，键仍用默认编码：
+
+```csharp
+[NinoType]
+public struct ChatLine
+{
+    [NinoUtf8] public string Text;
+}
+
+[NinoType]
+public class ChatLog
+{
+    public Dictionary<string, ChatLine> Lines;   // Text 是 UTF-8，键不是 // [!code highlight]
+}
+```
+
+只有一个成员的结构体，写出的就是这个成员，外面这一层不占字节。
+
 读写双方必须一致：按 UTF-8 写的数据，成员没标 `[NinoUtf8]` 的类型读不了。UTF-8 字符串同时写了字符数和字节数，所以读的时候能按最终长度分配字符串，再一遍把这些字节转码进去（参见[字符串](/zh/docs/v4/wire-format#strings)）。
 
 ## 结构体 [#structs]

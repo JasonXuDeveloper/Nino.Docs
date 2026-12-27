@@ -32,7 +32,7 @@ Nino 支持 .NET 8 及以上的每个版本、其他实现了 .NET Standard 2.1 
 | .NET 8 和 .NET 9 | `net8.0` |
 | .NET Core 3.0 到 .NET 7、Mono 6.4 及以上 | `netstandard2.1` |
 | Unity，API Compatibility Level 选 .NET Standard 2.1 或 .NET Framework 都行 | `netstandard2.1`，已随 Unity 包提供 |
-| 微软的 .NET Framework 4.x（目标框架为 `net462` 到 `net481` 的项目） | 没有：4.0.0-rc.11 起不再支持 |
+| 微软的 .NET Framework 4.x（目标框架为 `net462` 到 `net481` 的项目） | 没有：不支持 |
 
 Unity 里的“.NET Framework”级别和微软的 .NET Framework 不是一回事：两个级别跑的都是 Unity 自己的 Mono 或 IL2CPP 类库，都实现了 .NET Standard 2.1，所以加载的是同一个 `Nino.Core.dll`。微软的 .NET Framework 4.x 只实现了 .NET Standard 2.0，面向它的项目 NuGet 不让引用这个包。目标框架是 `netstandard2.0` 的类库，改成 `netstandard2.1` 就能引用 Nino。
 
@@ -82,7 +82,7 @@ Nino 直接读写 `List<T>`、`Stack<T>`、`Queue<T>`、`SortedList<TKey, TValue
 
 ## Unity [#unity]
 
-- 从 [OpenUPM](/zh/docs/v4/start#unity-project) 安装。包里有 `Nino.Core.dll` 和源生成器（`Nino.Generator.dll`，已标记为 `RoslynAnalyzer`）、`Nino.UnityTypes.dll`（[`AnimationCurve`、`Gradient` 和 `RectOffset`](/zh/docs/v4/advanced/unity#unity-classes) 的格式化器），以及 `System.Buffers`、`System.Memory` 和 `System.Runtime.CompilerServices.Unsafe`。
+- 从 [OpenUPM](/zh/docs/v4/start#unity-project) 安装。包里有 `Nino.Core.dll`、源生成器和它的代码修复、`Nino.UnityTypes.dll`（[`AnimationCurve`、`Gradient` 和 `RectOffset`](/zh/docs/v4/advanced/unity#unity-classes) 的格式化器）和 `System.Runtime.CompilerServices.Unsafe.dll`，各自的用途见 [Unity 安装](/zh/docs/v4/advanced/unity#setup)。
 - Unity 按 .NET Standard 编译，没有 `[UnsafeAccessor]`，所以序列化非公开成员或标了 `[NinoPooled]` 的类型必须是 `partial`（NINO002），在 Rider 或 Visual Studio 里用代码修复就能加上。
 - Unity 包带的是源生成器的 Roslyn 4.3 版本，所以调用不会被拦截，走常规路径，写出的字节一致。
 - 生成的注册表标记了 `[RuntimeInitializeOnLoadMethod]`（编辑器里还有 `[InitializeOnLoadMethod]`），启动时就会运行，IL2CPP 也不会把它裁掉。

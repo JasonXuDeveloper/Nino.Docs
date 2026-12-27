@@ -32,7 +32,7 @@ Nino runs on .NET 8 and later, on any other runtime that implements .NET Standar
 | .NET 8 and .NET 9 | `net8.0` |
 | .NET Core 3.0 to .NET 7, Mono 6.4 and later | `netstandard2.1` |
 | Unity, with either API Compatibility Level (.NET Standard 2.1 or .NET Framework) | `netstandard2.1`, in the Unity package |
-| Microsoft's .NET Framework 4.x (projects that target `net462` to `net481`) | none: not supported since 4.0.0-rc.11 |
+| Microsoft's .NET Framework 4.x (projects that target `net462` to `net481`) | none: not supported |
 
 Unity's ".NET Framework" level is not Microsoft's .NET Framework: both levels run on Unity's own Mono or IL2CPP class libraries, which implement .NET Standard 2.1, so the same `Nino.Core.dll` loads with either. Microsoft's .NET Framework 4.x implements .NET Standard 2.0 only, and NuGet does not let a project that targets it reference the package. A class library that targets `netstandard2.0` moves to `netstandard2.1` to reference Nino.
 
@@ -82,7 +82,7 @@ The net8.0 and net10.0 builds of `Nino.Core` use hardware intrinsics where the C
 
 ## Unity
 
-- Install from [OpenUPM](/en/docs/v4/start#unity-project). The package ships `Nino.Core.dll` and the generator (`Nino.Generator.dll`, labelled `RoslynAnalyzer`), `Nino.UnityTypes.dll` (formatters for [`AnimationCurve`, `Gradient` and `RectOffset`](/en/docs/v4/advanced/unity#unity-classes)), plus `System.Buffers`, `System.Memory` and `System.Runtime.CompilerServices.Unsafe`.
+- Install from [OpenUPM](/en/docs/v4/start#unity-project). The package ships `Nino.Core.dll`, the generator and its code fixes, `Nino.UnityTypes.dll` (formatters for [`AnimationCurve`, `Gradient` and `RectOffset`](/en/docs/v4/advanced/unity#unity-classes)) and `System.Runtime.CompilerServices.Unsafe.dll`; what each is for is in [Unity Setup](/en/docs/v4/advanced/unity#setup).
 - Unity compiles against .NET Standard: there is no `[UnsafeAccessor]`, so a type with serialized non-public members or `[NinoPooled]` must be `partial` (NINO002), which its code fix adds in Rider or Visual Studio.
 - The package ships the generator's Roslyn 4.3 build, so calls are not intercepted. They use the regular path and write the same bytes.
 - Generated registries carry `[RuntimeInitializeOnLoadMethod]` (and `[InitializeOnLoadMethod]` in the editor), which runs them at startup and keeps them from being stripped by IL2CPP.

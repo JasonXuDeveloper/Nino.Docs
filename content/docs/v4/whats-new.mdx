@@ -50,7 +50,7 @@ The v4 binary format is **not compatible** with v3 or the earlier v4 betas/previ
   <Card icon={<Cpu />} title="Identical bytes everywhere" href="/en/docs/v4/platforms">
     .NET Standard 2.1 and every .NET from 8 on, CoreCLR, Mono and IL2CPP, 64-bit and 32-bit, x64 and Arm64; trimming and Native AOT included.
   </Card>
-  <Card icon={<ScanSearch />} title="Analyzers NINO001–NINO044" href="/en/docs/v4/analyzers">
+  <Card icon={<ScanSearch />} title="Analyzers" href="/en/docs/v4/analyzers">
     Mistakes reported while you type, many with a one-click code fix.
   </Card>
   <Card icon={<Server />} title="ASP.NET Core" href="/en/docs/v4/advanced/aspnetcore">
@@ -83,7 +83,7 @@ Every difference between v3 (3.3.13) and v4 in one table; the sections below exp
 | Member order | declaration order, `[NinoMember(index)]` or `[NinoExplicitOrder]` | declaration order or `[NinoMember(index)]`; `[NinoExplicitOrder]` is removed |
 | Fixed-size types | no | `Serialize(value)` writes straight into an array of the exact size; `NinoSerializer.GetFixedSize<T>()` |
 | Boxed / runtime-typed API | no | `SerializeBoxed(value, type)`, `DeserializeBoxed(data, type)`, for types known only at run time that share no common `[NinoType]` base |
-| Diagnostics | compile errors in generated code | 44 analyzer diagnostics (NINO001–NINO044), many with code fixes |
+| Diagnostics | compile errors in generated code | %NINO_RULE_COUNT% analyzer diagnostics (NINO001–%NINO_LAST_RULE%), many with code fixes |
 | Checking a type change against stored data | no | a layout baseline: the analyzer reports a breaking change as you type, `nino-gen layouts --check` in CI |
 | Reading a message byte by byte | no | `nino-gen inspect` prints each member's offset, length and value |
 | Incremental generator | no: scans the whole compilation and re-generates every type on every edit | one file per type, only edited types re-generated |
@@ -170,7 +170,7 @@ Values themselves are not validated (a negative health reads as it is written), 
 ## Supported Types [#supported-types]
 
 - **The BCL types of everyday code**: `BigInteger`, `Uri`, `Version`, `StringBuilder`, `BitArray`, `CultureInfo`, `TimeZoneInfo`, `Lazy<T>`, `Memory<T>`, `ReadOnlyMemory<T>` and `ReadOnlySequence<T>`, besides primitives, enums, strings, `Nullable<T>`, tuples, `KeyValuePair`, `DateTimeOffset` and `nint`. `System.Type` is left out on purpose. See [Other Built-in Types](/en/docs/v4/types#other-built-in-types).
-- **Every BCL collection**: arrays of rank 1 to 4, `List<T>`, `HashSet<T>`, `Queue<T>`, `Stack<T>`, `LinkedList<T>`, the sorted and concurrent collections, `BlockingCollection<T>`, `PriorityQueue<TElement, TPriority>` (.NET 8 and later), `ObservableCollection<T>`, the read-only wrappers (`ReadOnlyCollection<T>`, `ReadOnlyObservableCollection<T>`, `ReadOnlyDictionary<TKey, TValue>`), `ILookup<TKey, TElement>`, `IGrouping<TKey, TElement>` and the collection interfaces. See [Collection Types](/en/docs/v4/types#collection-types).
+- **Every BCL collection**: arrays of rank 1 to 32, `List<T>`, `HashSet<T>`, `Queue<T>`, `Stack<T>`, `LinkedList<T>`, the sorted and concurrent collections, `BlockingCollection<T>`, `PriorityQueue<TElement, TPriority>` and the frozen collections (.NET 8 and later), `ObservableCollection<T>`, the read-only wrappers (`ReadOnlyCollection<T>`, `ReadOnlyObservableCollection<T>`, `ReadOnlyDictionary<TKey, TValue>`), `ILookup<TKey, TElement>`, `IGrouping<TKey, TElement>`, the collection interfaces, and the non-generic collections such as `ArrayList` and `Hashtable`. See [Collection Types](/en/docs/v4/types#collection-types).
 - **Every immutable collection** with the optional `Nino.Immutable` package, from `ImmutableArray<T>` to `ImmutableSortedDictionary<TKey, TValue>`, each with the bytes of its mutable counterpart. See [Immutable Collections](/en/docs/v4/types#immutable-collections).
 - **Your own collections**: types derived from `List<T>`, `Dictionary<TKey, TValue>` and friends, or implementing `ICollection<T>`, `IDictionary<TKey, TValue>` or `IProducerConsumerCollection<T>`, without attributes. See [User Collections](/en/docs/v4/types#user-collections).
 - **Unity's `AnimationCurve`, `Gradient` and `RectOffset`**: the Unity package ships `Nino.UnityTypes.dll` with their formatters. Unity's and Godot's structs (`Vector3`, `Quaternion`...) are copied as raw memory. See [Unity Classes](/en/docs/v4/advanced/unity#unity-classes).
@@ -213,7 +213,7 @@ See [Reuse and Pooling](/en/docs/v4/pooling).
 
 - **Truly incremental source generator**: one file per `[NinoType]`, equatable models, no whole-compilation scans. Editing a type re-generates only that type, and an edit that changes no model (a comment, a method body) re-generates nothing.
 - **Much less generated code**: collections, strings, nullables, tuples and the other built-in types are implemented once in `Nino.Core` as generic formatters; the generator only emits code for your `[NinoType]`s.
-- **44 analyzer rules** (NINO001–NINO044) report mistakes while you type, such as an unsupported member type, a missing `partial` or two `[NinoFormerName]`s on one type, many with a one-click code fix. See [Analyzers](/en/docs/v4/analyzers).
+- **%NINO_RULE_COUNT% analyzer rules** (NINO001–%NINO_LAST_RULE%) report mistakes while you type, such as an unsupported member type, a missing `partial` or two `[NinoFormerName]`s on one type, many with a one-click code fix. See [Analyzers](/en/docs/v4/analyzers).
 - **`nino-gen inspect`**: reads one message with your assembly's layouts and prints every member with its offset, length, encoding and value, or where and why malformed data stops. See [Inspecting a Message](/en/docs/v4/advanced/codegen#inspect).
 
 ## Removed [#removed]

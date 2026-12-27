@@ -24,6 +24,7 @@ icon: RotateCcwClock
 
 - **所有集合里的可空元素都用固定大小的槽位**：原始 `T`（基元类型、枚举、非托管结构体）的 `T?` 作为任何集合的元素时，都按 `T?[]` 和 `List<T?>` 原来的写法写：每个元素一个槽位，大小是 `T` 的对齐加上它的大小（存在字节、补零、值；没有值时全为零），`int?` 占 8 字节，`long?` 16，`decimal?` 24，整个集合是一整块。受影响的是装这类元素的 `Queue`、`Stack`、`HashSet`、`SortedSet`、`LinkedList`、`Collection`、各种集合接口、`Memory`、`ReadOnlyMemory`、`ArraySegment`、`ReadOnlySequence`、多维数组、并发集合和不可变集合，以及 lookup 里每一组的元素，它们原来每个元素写一个存在字节加值。写法都是个数加槽位的集合可以互换，例如把成员从 `int?[]` 改成 `IList<int?>`。多维数组和 lookup 仍有各自的头部。单个 `T?`（成员、字典的键或值、键值对和元组的项）不受影响。见[集合](/zh/docs/v4/nullable-values#collections)（[#295](https://github.com/JasonXuDeveloper/Nino/issues/295)）。
 - **带可空字段的原始 `[NinoType]` 结构体**：按位置写的非托管 `[NinoType]` 结构体，字段全是原始值、原始值的 `T?` 或 `NinoNullable<T>` 时，和其他非托管结构体一样按内存写，每个 `T?` 字段是它偏移处的一个槽位（标志、填充、值；null 时全为零）；原来逐个成员写，每个 `T?` 一个存在字节，有值再接值。含值元组、`KeyValuePair`、`nint` 或 `DateTimeOffset` 的结构体仍逐个成员写，没有 `T?` 字段的结构体不受影响。见[带可空字段的原始结构体](/zh/docs/v4/nullable-values#raw-structs)。
+- **可空槽位全部检查**：集合里的 `T?` 槽位、原始结构体的 `T?` 字段，填充不为零或者空值不为零时，Go、Rust 和 TypeScript 一律拒绝；.NET 打开 `NinoSettings.Untrusted` 后拒绝，默认模式照旧能读。Nino 从不写这样的字节，已存的数据不受影响。见[有哪些保证](/zh/docs/v4/nullable-values#guarantees)（[#300](https://github.com/JasonXuDeveloper/Nino/issues/300)）。
 - **C# union**：先写四字节的分支类型 ID，再写分支的负载。ID 为 0 表示空 union。见 [C# union](/zh/docs/v4/polymorphism#csharp-unions)（[#309](https://github.com/JasonXuDeveloper/Nino/pull/309)）。
 
 rc.11 对应二进制格式规范 4.7。前两项涉及的 rc.10 数据需要读出后重写，见[从更早的候选版本升级](/zh/docs/v4/migration#upgrading-from-an-earlier-release-candidate)。Go、Rust 和 TypeScript 与 .NET 互通。
@@ -33,10 +34,15 @@ rc.11 对应二进制格式规范 4.7。前两项涉及的 rc.10 数据需要读
 - **`NinoNullable<T>`**：内存里的样子就是 Nino 要写的字节的可空值（`T` 为非托管类型）：有没有值用一整个 `T` 来存，首字节为 1 表示有；没有值时值为零，所以没有填充，也没有残留字节。Nino 不管它放在哪里都直接写这块内存，作为成员、任何集合的元素、原始结构体的字段，都是一次拷贝，什么都不用清；成串的 `T?` 则要把每个槽位的填充和空值清零。它自成一种格式，占 `T` 的两倍（`decimal` 32 字节，`decimal?` 的槽位是 24），只有在 `T` 的大小等于对齐（`int`、`long`、`double`、`DateTime`）的槽位里，字节才和 `T?` 相同：两者之间用 `ToNullable()`、构造函数和隐式转换转换值。`NinoSettings.Untrusted` 会检查它的存在标记（0 或 1，其余字节为零），以及没有值时值是否为零。见 [`NinoNullable<T>`](/zh/docs/v4/nullable-values#nino-nullable)（[#275](https://github.com/JasonXuDeveloper/Nino/issues/275)、[#297](https://github.com/JasonXuDeveloper/Nino/issues/297)）。
 - **成员在 `T?` 和 `NinoNullable<T>` 之间改声明时，NINO034 会说明原因**：有[布局基线](/zh/docs/v4/evolving-data#layout-baseline)时，这类成员的诊断会说明两者是不同的格式、各写什么，读旧数据时要转换值；`T` 大小等于对齐的集合（`long?[]` 改成 `NinoNullable<long>[]`）字节不变，不报。见[两种格式](/zh/docs/v4/nullable-values#two-formats)。
 - **Go、Rust 和 TypeScript 里每种可空编码各有一个类型**：单个 `T?`、集合里 `T?` 的槽位、`NinoNullable<T>`，在生成的代码和运行时里都有自己的类型。**Rust 有破坏性变更**：`nino::NullableSlot<T>` 是所有 `T?` 集合的元素（`int?[]` 或 `List<int?>` 是 `Vec<NullableSlot<i32>>`，`VecDeque`、Set 和 `Grid` 里也一样），取代已删除的 `nino::RawNullables<T>`，改写成 `Vec<NullableSlot<T>>` 即可；`nino::NinoNullable<T>` 对应 .NET 的 `NinoNullable<T>`；单个 `T?` 仍是 `Option<T>`。**Go 有破坏性变更**：生成的代码和结构体标签里，`T?` 集合的元素从 `[]*T` 换成值类型 `nino.NullableSlot[T]`（`HasValue`、`Value`、`nino.NullableSlotOf`、`Get`），`[]*T` 现在表示每个元素一个单个 `T?`；数字切片用 `ReadNullableSlots` / `WriteNullableSlots` 整块读写；`nino.NinoNullable[T]`（`nino.NinoNullableOf`、`Get`、`ReadNinoNullables` / `WriteNinoNullables`）对应 .NET 的 `NinoNullable<T>`，有没有 `NinoLayout` 都认得；单个 `T?` 仍是 `*T`。TypeScript：运行时导出 `T | null` 的别名 `NullableSlot<T>` 和 `NinoNullable<T>`，生成的声明用它们标明编码（运行时行为不变），另有 `NinoReader.ninoNullableAt`。三个运行时每次读 `NinoNullable<T>` 都全部检查，`nino-gen inspect` 也能读它。见[其他语言](/zh/docs/v4/nullable-values#other-languages)。
-
 - **C# union**：在 .NET 11 的 C# 15 项目里，加了 `[NinoType]` 的 `union` 声明（`[NinoType] public union Reply(Order, string, int);`）可以序列化了。union 先写所存分支的 Nino 类型 ID，再按分支类型自己的格式化器写值；空 union 只写 0。分支靠类型 ID 识别，所以调整分支顺序或新增分支，旧数据照样能读；读取时 ID 不属于任何分支、或者带着分支 ID 却是 null 值的数据，都会被拒绝（二进制格式规范 §7.12）。分支类型没有格式化器时，[NINO045](/zh/docs/v4/analyzers#nino045) 会指出来。nino-gen 也会为 TypeScript（各分支类型的联合；同一种运行时检查命中的其他分支带标签）、Go（接口，由生成的类型自己或每个分支一个结构体实现）和 Rust（枚举）生成 union，`nino-gen inspect` 也能读；泛型 union 和分支是元组或 `KeyValuePair` 的 union 会以 NINOGEN002 跳过。Unity 客户端通过预编译的库使用 union（见 [Unity 里的 C# union](/zh/docs/v4/advanced/unity#shared-unions)）。见 [C# union](/zh/docs/v4/polymorphism#csharp-unions) 和[其他语言中的 C# union](/zh/docs/v4/advanced/codegen#unions)（[#309](https://github.com/JasonXuDeveloper/Nino/pull/309)、[#313](https://github.com/JasonXuDeveloper/Nino/issues/313)）。
 - **其他语言里的顶层集合和可空值**：nino-gen 的 `--roots "Name=Type;..."`（`<NinoCodegen>` 项上的 `Roots`）为本身没有布局的负载类型生成编解码器，比如直接发送的 `List<Item>` 或 `long?`：TypeScript 里是 `NameCodec`，Go 里是 `ReadName` 和 `WriteName`，Rust 里是 `type Name`。Nino 按序列或映射写的集合都支持（`Queue`、`LinkedList`、`SortedSet`、`SortedDictionary`、`ConcurrentDictionary`、各种集合接口）；nino-gen 建模不了的根类型会给出警告并跳过。生成的代码还能按 .NET 类型名找到编解码器：TypeScript 用 `ninoCodecOf(name)`，Go 用 `NinoCodecOf`，Rust 用 `with_nino_type`；加了 `--serde` 时还有 `with_nino_serde_type`，同时带上类型的 serde trait。见[选项](/zh/docs/v4/advanced/codegen#options)（[#336](https://github.com/JasonXuDeveloper/Nino/issues/336)）。
-- **TypeScript 支持多维数组**。nino-gen 可为秩为 2 到 4 的矩形数组生成编解码器，数值用类型化存储，可空原始元素仍用槽位（[#401](https://github.com/JasonXuDeveloper/Nino/pull/401)）。
+- **TypeScript 支持多维数组**。nino-gen 可以为 2 到 4 维的矩形数组生成编解码器，数值用类型化存储，可空原始元素仍用槽位（[#401](https://github.com/JasonXuDeveloper/Nino/pull/401)）。
+- **支持更多集合类型**：`FrozenSet<T>` 和 `FrozenDictionary<TKey, TValue>`（.NET 8+）、`ReadOnlySet<T>`（.NET 10+）、`IProducerConsumerCollection<T>`，以及 `Nino.Immutable` 里的不可变集合接口和 builder。写出的字节和对应的序列或映射相同。见[集合类型](/zh/docs/v4/types#collection-types)（[#355](https://github.com/JasonXuDeveloper/Nino/issues/355)）。
+- **支持 8 项及以上的 `Tuple<...>`**：第 8 个位置放的是装着其余各项的 `Tuple<...>`，它有自己的存在字节（[#355](https://github.com/JasonXuDeveloper/Nino/issues/355)）。
+- **支持非泛型集合**：`ArrayList`、`Hashtable`、非泛型的 `Queue`、`Stack`、`SortedList` 和 `OrderedDictionary`、`HybridDictionary`、`ListDictionary`、`StringCollection`、`StringDictionary`、`NameValueCollection`，以及 `CollectionBase` 和 `DictionaryBase` 的子类。元素是 `object` 的集合里只能放已注册的 `[NinoType]` 的值或 null，不能放 `int`、`string`；`StringCollection`、`StringDictionary` 和 `NameValueCollection` 存的就是字符串。见[非泛型集合](/zh/docs/v4/types#non-generic-collections)（[#355](https://github.com/JasonXuDeveloper/Nino/issues/355)）。
+- **支持字典和 `PriorityQueue` 的视图**：字典的 `KeyCollection` 和 `PriorityQueue.UnorderedItemsCollection` 按序列写，也能读回来。`ValueCollection` 只能写：键已经丢了，没法重建，读取时抛 `NotSupportedException`，请改用 `List<TValue>` 或直接用字典。成员声明成这种类型时，新增的警告 [NINO046](/zh/docs/v4/analyzers#nino046) 会指出来（[#355](https://github.com/JasonXuDeveloper/Nino/issues/355)）。
+- **支持 5 到 32 维数组**，写法和 2 到 4 维的一样。5 维及以上的数组不写下界，下界不为零的，读回来从零开始。见[数组](/zh/docs/v4/types#arrays)（[#355](https://github.com/JasonXuDeveloper/Nino/issues/355)）。
+- **`NinoKernels.NullableSlots`**：netstandard2.1 版本上处理 `T?` 集合的原生内核，参照实现是 `NullableSlotsScalar`。Unity 包会注册它的 Burst 版本。见[注册自己的内核](/zh/docs/v4/simd#registering-kernels)（[#280](https://github.com/JasonXuDeveloper/Nino/issues/280)）。
 
 ### 性能 [#performance-6]
 
@@ -51,12 +57,17 @@ rc.11 对应二进制格式规范 4.7。前两项涉及的 rc.10 数据需要读
 
 ### 修复 [#fixes-8]
 
-- nino-gen 对同一命名空间里同名的类和泛型类生成了同一个名字；对一个不允许任何类型的泛型槽位生成的 Go 代码编译不过。
-- Go 现在会拒绝含重复值或两个 null 的 `HashSet<T?>`，和 .NET、Rust、TypeScript 一致。
-- **Unity IL2CPP** 按 CoreCLR 的格式读写带 `[StructLayout(Pack)]` 的结构体及其泛型包装。生成器会记录编译器用的偏移，读取泛型结构体数组和列表时也会按实际步长分配空间（[#377](https://github.com/JasonXuDeveloper/Nino/pull/377)）。Burst 的 SSSE3 和 AVX2 内核也修正了可空 Set 写入时把后续元素写成零的问题（SSSE3 为 16 个元素起，AVX2 为 16 至 255 个）。
+- **槽位不再接受兄弟类型**。假设 `Puppy : Dog : Animal`、`Cat : Animal`，按 `Dog` 读一份写着 `Cat` 的数据，读取代码被 JIT 优化之后可能读成功，调用方以为是 `Dog`，实际是 `Cat`。现在一律拒绝。见[多态](/zh/docs/v4/polymorphism#how-a-polymorphic-value-is-written)。
+- **小栈线程上的深层嵌套**。对象隔着列表一层层嵌套时，在栈很小的线程上读取可能栈溢出，整个进程直接退出。现在栈快用完时会抛异常：读取抛 `NinoDataException`，写入抛 `InvalidOperationException`。见[限制](/zh/docs/v4/security#limits)（[#470](https://github.com/JasonXuDeveloper/Nino/issues/470)）。
+- **`Tuple<...>` 里的池化实例**：读入已有对象时，如果元组被换掉或读成 null，里面的实例现在会还给对象池。见[丢弃的实例去哪里](/zh/docs/v4/pooling#where-dropped-instances-go)。
+- **`TimeZoneInfo`**：自定义时区的 ID 如果碰巧和系统时区文件里的某个目录同名（例如 `Europe`），写入时不再抛 `SecurityException`。
+- **nino-gen 生成的 TypeScript**：列表里套列表或字典（`List<List<string>>`、`List<Dictionary<string, Node>>`）时，代码现在能通过 `tsc --strict`。
+- **nino-gen 的命名和 Go 槽位**：同一命名空间里同名的类和泛型类，生成的名字不再相同；泛型槽位不允许任何类型时，生成的 Go 代码也能编译了。
+- **生成的 Go 代码**会拒绝含重复值或两个 null 的 `HashSet<T?>`，和 .NET、Rust、TypeScript 一致（[#298](https://github.com/JasonXuDeveloper/Nino/issues/298)）。
+- **生成的 Go 代码**会按泛型结构体的最小编码大小检查集合的元素个数，个数造假的数据在读第一个元素之前就会被拒绝。
+- **Unity IL2CPP** 按 CoreCLR 的格式读写带 `[StructLayout(Pack)]` 的结构体及其泛型包装。生成器会记录编译器用的偏移，读取泛型结构体数组和列表时也会按实际步长分配空间（[#377](https://github.com/JasonXuDeveloper/Nino/pull/377)）。
 - **32 位 Arm** 写入同时含自动布局结构体和非对齐字段的结构体时，不再崩溃。
-- **`[NinoUtf8]`** 只影响加了特性的集合成员。同进程里的顶层 `string[]` 仍用自己的格式化器。
-- **生成的 Go 编解码器**按封闭泛型结构体的最小编码大小检查集合长度。
+- **`[NinoUtf8]`** 加在 `string[]` 成员上时只影响这个成员，不再改变同一进程里顶层 `string[]` 的写法（[#375](https://github.com/JasonXuDeveloper/Nino/issues/375)）。
 
 </Release>
 

@@ -330,32 +330,37 @@ using System.Collections.Generic;
 using Nino.Core;
 
 [NinoType]
-public union Reply(Order, string, int);              // 每个分支都能靠值本身区分
+public union Reply(Order, string, int);              // 三种不同的值
 
 [NinoType]
 public union Measure(int, double, List<int>, List<string>); // 两个都是数字，两个都是列表
 ```
 
-**TypeScript** 本身就有类型联合，所以只要写入时能在运行时靠值区分出每个分支，union 就直接生成成类型联合：每个分支的判断方式都得不一样（数字、字符串、布尔值或 bigint 的 `typeof`，`Array.isArray`，`Map`、`Set`、`Date`、类型化数组或生成类的 `instanceof`；子类先于基类判断）。`Reply` 就是 `Order | string | number`，读出来是值本身，写入时判断值的类型。如果两个分支的判断方式相同（`int` 和 `double` 都是 number，两个列表都是数组，`char` 和 `string` 都是字符串），或者某个分支没法判断（接口、`object`），就给分支加上标签：`Measure` 是 `{ case: "Int32", value: number } | { case: "Double", value: number } | ...`，每个分支有一个构造函数，`switch (m.case)` 能正确收窄类型。union 的 `T?` 在 TypeScript 里没有对应形式（null 既表示没有值，又表示空 union）。
+**TypeScript** 本身就有类型联合，所以 union 直接生成类型联合。写入时能在运行时认出来的分支就是值本身（数字、字符串、布尔值或 bigint 用 `typeof`，数组用 `Array.isArray`，`Map`、`Set`、`Date`、类型化数组和生成的类用 `instanceof`；子类先于基类判断），比如 `Reply` 就是 `Order | string | number`。几个分支的判断方式相同时（`int` 和 `double` 都是 number，两个列表都是数组，`char` 和 `string` 都是字符串），最先声明的那个是值本身，其余的加上名字作标签；没法判断的分支（接口、`object`）也加标签。所以 `Measure` 是 `number | { case: "Double", value: number } | number[] | { case: "ListString", value: (string | null)[] }`。每个分支有一个构造函数（`Measure.Int32`、`Measure.Double`），该不该加标签由它决定。读到值以后，先判断不带标签的分支，再看 `case`。union 的 `T?` 在 TypeScript 里没有对应形式（null 既表示没有值，又表示空 union）。
 
-**Go** 没有和类型，惯用写法是一个封闭接口加上每个分支一个类型。分支值本身就是生成的结构体或类（`*Order`）时，这个类型直接就是分支，只加上 union 的标记方法，值不再包一层（同一个类型可以是多个 union 的分支）；其他分支是一个装着 `Value` 的结构体。**Rust** 有枚举：按值存放，`Empty` 是默认值。
+**Go** 没有和类型，惯用写法是一个封闭接口加上每个分支一个类型。分支值本身就是生成的非泛型结构体或类（`*Order`）时，分支就是指向这个类型的指针，类型上加了 union 的标记方法，值不再包一层（同一个类型可以是多个 union 的分支；同一个 union 里有两个分支是同一个 Go 类型时，两个都要包）。其他分支是一个装着 `Value` 的结构体：放进接口会引起分配的用指针（`*ReplyInt32`），不会的直接用结构体（`ReplyString`，它的 `Value` 本来就是指针）。**Rust** 有枚举：按值存放，`Empty` 是默认值。
 
 ```ts tab="TypeScript" tab-group="codegen-lang"
 const reply: Reply | null = 42;                     // number：Int32 分支
 if (typeof reply === "string") showError(reply);
-const measure = Measure.Double(2.5);                // { case: "Double", value: 2.5 }
-switch (measure.case) {
-  case "Int32": useInt(measure.value); break;
-  case "ListString": useNames(measure.value); break;
+
+function show(measure: Measure) {
+  if (typeof measure === "number") useInt(measure); // Measure.Int32(42) 就是 42
+  else if (Array.isArray(measure)) useInts(measure);
+  else if (measure.case === "Double") useDouble(measure.value);
+  else useNames(measure.value);                     // "ListString"
 }
+show(Measure.Double(2.5));                          // { case: "Double", value: 2.5 }
 ```
 
 ```go tab="Go" tab-group="codegen-lang"
-var reply protocol.Reply = protocol.ReplyInt32{Value: 42} // nil 就是空 union
+var reply protocol.Reply = &protocol.ReplyInt32{Value: 42} // nil 就是空 union
 switch r := reply.(type) {
 case *protocol.Order: // 生成的类自己就是分支
 	showOrder(r)
-case protocol.ReplyString:
+case *protocol.ReplyInt32:
+	showCode(r.Value)
+case protocol.ReplyString: // Value 是 *string
 	showError(*r.Value)
 }
 ```
@@ -369,7 +374,7 @@ match &reply {
 }
 ```
 
-数据里不会出现 null 的分支值：分支值为 null 时写成空 union，和 .NET 一样；数据里带着分支 ID 却是 null 值的，以及 ID 不属于任何分支的，都会被拒绝。读写 union 只有一次按分支 ID 的 `switch`，加上一串类型判断、一个类型 switch 或一个 `match`，除了值本身不额外分配（带标签的 TypeScript 分支是一个小对象）。在 `object` 槽位里，union 先写自己的类型 ID；TypeScript 和 Go 在这里用一个专门的类 `ReplyObject` 来装它，这样空 union 和 null 对象就能区分开。
+数据里不会出现 null 的分支值：分支值为 null 时写成空 union，和 .NET 一样；数据里带着分支 ID 却是 null 值的，以及 ID 不属于任何分支的，都会被拒绝。读写 union 只有一次按分支 ID 的 `switch`，加上一串类型判断、一个类型 switch 或一个 `match`。TypeScript 里带标签的分支是一个小对象；Go 里用指针的分支最多分配一次，读 union 的集合时则成块分配。在 `object` 槽位里，union 先写自己的类型 ID；TypeScript 和 Go 在这里用一个专门的类型 `ReplyObject` 来装它，这样空 union 和 null 对象就能区分开。
 
 每种语言都会跳过下面两种并给出 NINOGEN002：泛型 union（`union Option<T>(T, None)`），它的分支 ID 取决于类型实参；以及分支是元组或 `KeyValuePair`（或者包含它们）的 union，布局里没有公开这种分支的编码。
 

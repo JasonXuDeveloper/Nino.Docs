@@ -309,6 +309,7 @@ By what it formats (`TF`, `TKF` and `TVF` are element, key and value formatters;
 | `NullableArrayFormatter<T>`, `NullableListFormatter<TList, T>` | `T?[]`, `List<T?>` of raw `T` | every element as a slot: the bytes of `ArrayFormatter` with `UnmanagedNullableFormatter`, not with `NullableFormatter` |
 | `ArraySegmentFormatter<T, TF>` | `ArraySegment<T>` | as an array; read into its own part of the array when the length matches, else into a new array |
 | `Array2DFormatter<T, TF>`, `Array3DFormatter<T, TF>`, `Array4DFormatter<T, TF>` | `T[,]`, `T[,,]`, `T[,,,]` | each length (the first `-1` for `null`), then the elements in row-major order |
+| `HigherRankArrayFormatter<TArray, T, TF>` | an array of rank 5 to 32, `TArray` its type | the same |
 | `ListFormatter<TList, T, TF>`, `UnmanagedListFormatter<TList, T>` | `List<T>` or a class derived from it | the count (`-1` for `null`), then the elements; the unmanaged one as one block |
 | `HashSetFormatter<TSet, T, TF>` | `HashSet<T>` or a class derived from it | the count, then the elements |
 | `QueueFormatter<T, TF>`, `QueueFormatter<TQueue, T, TF>` | `Queue<T>`, or a class derived from it | the count, then head to tail |
@@ -321,8 +322,13 @@ By what it formats (`TF`, `TKF` and `TVF` are element, key and value formatters;
 | `DictionaryFormatter<TKey, TValue, TKF, TVF>`, `DictionaryFormatter<TDictionary, TKey, TValue, TKF, TVF>` | `Dictionary<TKey, TValue>`, or a class derived from it | the count, then key and value pairs |
 | `DictionaryLikeFormatter<TDictionary, TKey, TValue, TKF, TVF>` | any `IDictionary<TKey, TValue>` class Nino can create (`SortedDictionary`, `SortedList`, `ConcurrentDictionary`, your own) | the count, then the pairs |
 | `InterfaceDictionaryFormatter<TInterface, TKey, TValue, TKF, TVF>` | `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>`, `ReadOnlyDictionary<TKey, TValue>` | the count, then the pairs; read into a `Dictionary<TKey, TValue>` |
+| `FrozenSetFormatter<T, TF>`, `FrozenDictionaryFormatter<TKey, TValue, TKF, TVF>` | `FrozenSet<T>`, `FrozenDictionary<TKey, TValue>` (`net8.0` and `net10.0` builds only) | the count, then the elements or pairs |
+| `ReadOnlySetFormatter<T, TF>`, `OrderedDictionaryFormatter<TKey, TValue, TKF, TVF>` | `ReadOnlySet<T>`, `OrderedDictionary<TKey, TValue>` (`net10.0` build only) | the count, then the elements or pairs in order |
+| `DictionaryKeysFormatter<TKey, TValue, TKF>`, `DictionaryValuesFormatter<TView, TValue, TVF>`, `PriorityQueueItemsFormatter<TElement, TPriority, TEF, TPF>` | the [views](/en/docs/v4/types#views) of a dictionary or a `PriorityQueue` | the count, then the items; values cannot be read |
+| `LegacySequenceFormatter<T>`, `LegacyDictionaryFormatter<T>`, `LegacyCollectionBaseFormatter<T>`, `LegacyDictionaryBaseFormatter<T>` | the [non-generic collections](/en/docs/v4/types#non-generic-collections) of `object`s | the count, then each item or key and value as an `object` |
+| `StringCollectionFormatter`, `StringDictionaryFormatter`, `NameValueCollectionFormatter` | those types | the count, then the strings |
 | `KeyValuePairFormatter<TKey, TValue, TKF, TVF>` | `KeyValuePair<TKey, TValue>` | the key, then the value |
-| `ValueTupleFormatter<T1, ..., TF1, ...>`, `TupleFormatter<T1, ..., TF1, ...>` | value tuples (eight items or more through `TRest`), `Tuple` of 1 to 7 items | the items in order; a `Tuple` after a presence byte |
+| `ValueTupleFormatter<T1, ..., TF1, ...>`, `TupleFormatter<T1, ..., TF1, ...>` | value tuples and `Tuple`s (eight items or more through `TRest`) | the items in order; a `Tuple` after a presence byte |
 | `PriorityQueueFormatter<TElement, TPriority, TEF, TPF>` | `PriorityQueue<TElement, TPriority>` (`net8.0` and `net10.0` builds only) | the count, then element and priority pairs in heap order |
 | `LazyFormatter<T, TF>` | `Lazy<T>` | a presence byte, then the value (created if it was not yet) |
 | `MemoryFormatter<T, TF>`, `ReadOnlyMemoryFormatter<T, TF>`, `ReadOnlySequenceFormatter<T, TF>` | `Memory<T>`, `ReadOnlyMemory<T>`, `ReadOnlySequence<T>` | the bytes of a `T[]` of the elements |
