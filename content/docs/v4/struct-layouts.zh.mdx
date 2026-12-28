@@ -92,6 +92,48 @@ public struct SampleRecord
 }
 ```
 
+## 内联数组与固定大小缓冲区 [#inline-arrays]
+
+C# 有两种写法能让结构体的一个字段装下多个值：内联数组（`[InlineArray(N)]`，.NET 8+），唯一的字段代表 N 个元素；固定大小缓冲区（`fixed int X[N]`，Unity 里也能用）。Nino 把 N 个元素挨个写出，前面不写个数。这样的结构体放在哪里都一样：单独写，作为成员，放进数组、列表、字典或别的结构体。
+
+```csharp title="InputFrame.cs"
+using System.Runtime.CompilerServices;
+using Nino.Core;
+
+[NinoType]
+public unsafe struct InputFrame
+{
+    public byte Player;
+    public fixed short Axes[3]; // 固定大小缓冲区：三个值就在结构体里
+    public int Tick;
+}
+
+// 内联数组：四个物品 ID，16 字节。不需要 [NinoType]。
+[InlineArray(4)]
+public struct Hotbar
+{
+    private int _item;
+}
+```
+
+`InputFrame` 存 `{1, {2, 3, 4}, 5}` 时是 12 字节：
+
+| 字节                  | 含义           |
+| ------------------- | ------------ |
+| `01`                | Player = 1   |
+| `00`                | 填充到 2        |
+| `02 00 03 00 04 00` | Axes = 2、3、4 |
+| `05 00 00 00`       | Tick = 5     |
+
+- **N 是格式的一部分。** 数据里没有元素个数，所以改 `N` 和改字段类型一样，新旧数据会互相读不了。有[布局基线](/zh/docs/v4/evolving-data#layout-baseline)时，NINO034 会报出来。长度会变的数据，用数组或列表。
+- **每个元素都按自己的类型处理**：填充写成 0；设了 `NinoSettings.Untrusted` 时，`bool`、`DateTime`、`decimal` 和 `T?` 逐个元素检查。
+- **其他语言里是定长数组**：`Axes` 在 Go 里是 `[3]int16`，在 Rust 里是 `[i16; 3]`，在 TypeScript 里是长度为 3 的 `Int16Array`（[各语言中的类型](/zh/docs/v4/advanced/codegen#types)）。
+- **没法完整写出的，报错误 NINO047**：元素不是非托管类型（如 `string`）的内联数组；标了 `[NinoType]` 却不能按原始内存写的内联数组（去掉特性就能完整写出）；超过 1 MiB 的缓冲区。
+
+<Callout title="rc.10 及更早版本的数据">
+这些版本最多只写第一个元素，而且不报错。其余元素不在数据里：请从数据源重新序列化。
+</Callout>
+
 ## `Vector<T>` 不能序列化 [#vector-t]
 
 `System.Numerics.Vector<T>` 是 16、32 或 64 字节，由 CPU 决定（哪种主机是多少，见[规范](https://github.com/JasonXuDeveloper/Nino/blob/main/docs/spec/wire-format.md#3-primitive-and-bcl-values)）。没有哪种布局能让它在各平台之间通用：x64 服务器写出的 32 字节，放不进手机上 16 字节的 `Vector<T>`。所以 Nino 不写任何本身是或含有 `Vector<T>` 的类型，无论它单独出现还是在别的类型里（数组、集合及继承集合的类，例如 `class Lanes : List<Vector<int>>`、元组、`T?`、任意深度的普通结构体）。分析器会在成员或 `NinoSerializer`/`NinoDeserializer` 调用上报错误 NINO029；分析器没看到的类型（运行时解析的、装箱的、来自别的程序集的），在第一次需要它的格式化器时抛 `NotSupportedException`，不会写出或读入任何字节；手动调用格式化器（自己创建的 `UnmanagedFormatter<T>`、`Writer.Write`）时，写入或读取这个值时抛同样的异常。`Vector64<T>` 到 `Vector512<T>` 大小固定，可以序列化。

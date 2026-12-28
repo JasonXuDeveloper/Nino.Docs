@@ -70,6 +70,7 @@ The codecs are written out in full (`NinoRead`, `NinoWrite`, `NinoReadBody` and 
 | `NinoNullable<T>` | `NinoNullable<T>`, a wrapper of `Option<T>` (`.0`, `From` both ways, `Deref`) |
 | `nint`; `nuint`, pointers and function pointers, inside a raw struct | `i64`; `u64` |
 | `DateTimeOffset` inside a raw struct | a struct `{ date_time, offset_minutes }` |
+| `fixed T X[N]`, the field of an `[InlineArray(N)]` struct | `[T; N]` (`[Option<T>; N]` for `T?` elements) |
 | `decimal`, `Guid`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Half`, `Rune`, `Version`, `BigInteger`, `BitArray` | types of the same names; `DateTimeKind` is the kind of a `DateTime` |
 
 `String` replaces an unpaired surrogate (which a .NET string may hold) with U+FFFD; `WideString` keeps the UTF-16 code units, so such a value writes back byte for byte (`Strings="wide"` in generated code). The elements of a `HashSet<string>` are `Option`s too (`IndexSet<Option<String>>`), since a .NET set may hold one null; the keys of a dictionary are non-null strings (`IndexMap<String, V>`), since .NET never writes a null key.
@@ -131,7 +132,7 @@ pub struct Vec2 { pub x: f32, pub y: f32 }
 | `deferrable = false` | A type .NET never defers (a record, a type built through its constructor). Taken from `layout` when not given. |
 | `layout = "…"` | The type's published [layout](/en/docs/v4/evolving-data#layout-metadata), checked at compile time: member names and order, keys, former keys, `[NinoUtf8]`, raw sizes and offsets. Format, kind, type id and deferrability come from it when not given. |
 
-Field attributes are `index`, `name` (the .NET name; the default is the field's name in PascalCase), `key`, `former`, `utf8` and `skip`. An enum is a polymorphic declared type, one variant per concrete type; any other type id is rejected. Anything the wire format cannot express (`usize`, a Rust `char`, references, colliding keys, a `layout` that does not match) is a compile error naming the field.
+Field attributes are `index`, `name` (the .NET name; the default is the field's name in PascalCase), `key`, `former`, `utf8` and `skip`. A `[T; N]` field of a raw `T` is a fixed-size buffer, or an inline array when it is the only field of a `raw` struct: N values, with no length. An enum is a polymorphic declared type, one variant per concrete type; any other type id is rejected. Anything the wire format cannot express (`usize`, a Rust `char`, references, colliding keys, a `layout` that does not match) is a compile error naming the field.
 
 ## Hand-Written Impls [#hand-written]
 
@@ -217,7 +218,7 @@ Members written by a formatter outside Nino.Core (a custom formatter, `Nino.Immu
 | --- | --- |
 | `derive` | `#[derive(NinoRead, NinoWrite)]` (crate `nino-serialization-derive`) |
 | `indexmap` | `IndexMap` and `IndexSet`, which keep the wire order, so a map reads back and writes back byte for byte. Needed by generated code, unless `Maps="std"`. |
-| `serde` | serde for the runtime's value types, so types with Nino codecs can derive serde too (`Serde="true"`); also turns on serde for `indexmap` and `uuid` when those features are on |
+| `serde` | serde for the runtime's value types, so types with Nino codecs can derive serde too (`Serde="true"`); also turns on serde for `indexmap` and `uuid` when those features are on; `nino::serde_array` for an array of more than 32 values, where serde's own support ends (`#[serde(with = "nino::serde_array")]`, which generated code has already) |
 | `uuid`, `rust_decimal`, `chrono`, `num-bigint` | Conversions between Nino's `Guid`, `decimal`, date and time types and `BigInteger` and those crates' types |
 
 The runtime's [README](https://github.com/JasonXuDeveloper/Nino/tree/main/runtimes/rust) has the full API and the serde form of each value type.

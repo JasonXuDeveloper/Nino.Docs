@@ -33,6 +33,7 @@ Nino supports all [unmanaged types](https://learn.microsoft.com/en-us/dotnet/csh
 - `DateTime`, `TimeSpan`, `Guid`
 - `System.Numerics` and Unity types such as `Vector3`, `Quaternion`, `Matrix4x4`
 - unmanaged structs, generic structs, record structs and generic record structs
+- inline arrays of unmanaged values (`[InlineArray(N)]`, .NET 8+) and fixed-size buffers (`fixed int X[N]`): all N elements, with no count in front ([Inline Arrays and Fixed-Size Buffers](/en/docs/v4/struct-layouts#inline-arrays))
 
 A few unmanaged types have their own portable format instead of raw bytes:
 - `DateTimeOffset`: UTC ticks plus the offset in minutes
@@ -198,6 +199,8 @@ These have no formatter; a member of such a type is skipped with warning NINO007
 - Unity and Godot **classes** (`Texture2D`, `ScriptableObject`, `Node`, `Resource`...), except Unity's `AnimationCurve`, `Gradient` and `RectOffset` ([Unity Classes](/en/docs/v4/advanced/unity#unity-classes)); their unmanaged structs are supported.
 
 `System.Numerics.Vector<T>` is refused outright, alone or inside any type (an array, a collection, a tuple, a plain struct): error NINO029 as you type, and `NotSupportedException` at run time. It is 16, 32 or 64 bytes, chosen by the CPU, so no host could read every other host's bytes; store a fixed number of lanes instead ([`Vector<T>` Is Not Serializable](/en/docs/v4/struct-layouts#vector-t)). `Vector64<T>` to `Vector512<T>` are supported.
+
+An inline array of a type that is not unmanaged (`[InlineArray(3)] struct Names { string _item; }`) is refused too: error NINO047 as you type, and `NotSupportedException` at run time. Use an array, or register a [custom formatter](/en/docs/v4/custom-formatters) for it.
 
 <Callout type="info" title="On earlier release candidates">
 

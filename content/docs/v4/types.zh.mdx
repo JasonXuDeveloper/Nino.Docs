@@ -38,6 +38,7 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 - `DateTime`、`TimeSpan`、`Guid`
 - `System.Numerics` 以及 Unity 中的 `Vector3`、`Quaternion`、`Matrix4x4` 等类型
 - 非托管结构体、泛型结构体、记录结构体和泛型记录结构体
+- 元素为非托管类型的内联数组（`[InlineArray(N)]`，.NET 8+）和固定大小缓冲区（`fixed int X[N]`）：N 个元素全部写出，前面不写个数（[内联数组与固定大小缓冲区](/zh/docs/v4/struct-layouts#inline-arrays)）
 
 少数非托管类型有自己的可移植格式，不按原始字节写入：
 - `DateTimeOffset`：UTC 刻度（ticks）加上以分钟为单位的偏移
@@ -203,6 +204,8 @@ public class MultiMap<TKey, TValue> : SortedDictionary<TKey, List<TValue>> { }
 - Unity 和 Godot 的**类**（`Texture2D`、`ScriptableObject`、`Node`、`Resource` 等），Unity 的 `AnimationCurve`、`Gradient` 和 `RectOffset` 除外（[Unity 的类](/zh/docs/v4/advanced/unity#unity-classes)）；引擎的非托管结构体则支持。
 
 `System.Numerics.Vector<T>` 一律拒绝，无论单独出现还是在别的类型里（数组、集合、元组、普通结构体）：写代码时报错误 NINO029，运行时抛 `NotSupportedException`。它是 16、32 或 64 字节，由 CPU 决定，任何平台都没法读回所有其他平台写的字节；请改存固定数量的通道（见 [`Vector<T>` 不能序列化](/zh/docs/v4/struct-layouts#vector-t)）。`Vector64<T>` 到 `Vector512<T>` 是支持的。
+
+元素不是非托管类型的内联数组（`[InlineArray(3)] struct Names { string _item; }`）同样拒绝：写代码时报错误 NINO047，运行时抛 `NotSupportedException`。请改用数组，或者为它注册[自定义格式化器](/zh/docs/v4/custom-formatters)。
 
 <Callout type="info" title="更早的 rc 版本">
 

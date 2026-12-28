@@ -208,6 +208,7 @@ useWasm(true);  // back on, where the engine allows it
 | `[NinoType]` interface | interface | |
 | C# `union` | `A \| B \| ...`, some cases tagged as `{ case, value }` | the first case of each kind of value is the value itself, and a later one of the same kind is tagged with its name; a constructor per case writes either (`Measure.Double(2.5)`); null is the empty union: [C# Unions](/en/docs/v4/advanced/codegen#unions) |
 | struct, `[NinoType]` or copied as raw memory | class | a raw struct is read and written field by field at its offsets, padding zeroed |
+| `fixed T X[N]`, the field of an `[InlineArray(N)]` struct | a typed array for numbers, else `T[]` | exactly N values, never null: set the elements or assign an array of N; writing any other length throws a `NinoError` |
 | pointers and function pointers inside a raw struct | `bigint` | |
 | `Int128`, `UInt128` inside a raw struct | a class of its two halves (`bigint`) | |
 | `object` | `unknown` | any generated `[NinoType]`, by its type id |
@@ -244,6 +245,7 @@ mesh.indices = Int32Array.of(0, 1, 2);
 - Arrays of 65 bytes to 8 KB that are read are views of a shared 64 KB buffer: `slice()` one before transferring its `.buffer`.
 - Serialize is faster in Node and Chromium, and deserializing large numeric arrays is faster in Node. Every typed array needs a backing store of its own, though, and creating them costs more than the copy saves in many reads: Chromium deserializes numeric arrays of a few KB 2 to 3.3 times slower than into `number[]` (about 2 times on Arm64, up to 3.3 on x64), data that mixes arrays with other members up to 1.4 times slower, and lists of small objects that each hold a short array 5 to 25% slower in both engines. That is why it is not the default: turn it on where serialize dominates, or where Node reads large arrays.
 - `byte` sequences are `Uint8Array` either way. `bool`, `char`, `decimal`, `TimeSpan` and enum sequences stay arrays, and sets stay `Set`s.
+- The numbers of a fixed-size buffer or an inline array are a typed array with either setting.
 
 ## Generic Types [#generics]
 
@@ -277,7 +279,7 @@ When bytes from .NET do not read here, or .NET rejects what this side wrote, run
 
 ## What TypeScript Leaves Out [#not-supported]
 
-Besides what [no language gets](/en/docs/v4/advanced/codegen#not-generated), TypeScript leaves out members whose encoding has no TypeScript form yet: arrays of rank 5 or more, `DateTimeOffset`, `BigInteger`, `Version`, `BitArray`, `TimeZoneInfo`, `Uri`, `CultureInfo`, `StringBuilder`, `Memory<T>`, `ReadOnlyMemory<T>`, `ReadOnlySequence<T>`, `PriorityQueue<TElement, TPriority>`, `ILookup` and `IGrouping`, and tuples of more than 7 items. The types that hold them are left out too, with warning NINOGEN002, as are raw structs that hold a `DateTimeOffset` ([Fields of Raw Structs](/en/docs/v4/advanced/codegen#raw-struct-fields)): a `Date` holds milliseconds and reads as UTC, so the ticks and kind would not come back.
+Besides what [no language gets](/en/docs/v4/advanced/codegen#not-generated), TypeScript leaves out members whose encoding has no TypeScript form yet: arrays of rank 5 or more, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `Half`, `Rune`, `BigInteger`, `Version`, `BitArray`, `TimeZoneInfo`, `Uri`, `CultureInfo`, `StringBuilder`, `Memory<T>`, `ReadOnlyMemory<T>`, `ReadOnlySequence<T>`, `PriorityQueue<TElement, TPriority>`, `ILookup` and `IGrouping`, and tuples of more than 7 items. The types that hold them are left out too, with warning NINOGEN002, as are raw structs that hold a `DateTimeOffset` ([Fields of Raw Structs](/en/docs/v4/advanced/codegen#raw-struct-fields)): a `Date` holds milliseconds and reads as UTC, so the ticks and kind would not come back.
 
 ## Performance [#performance]
 

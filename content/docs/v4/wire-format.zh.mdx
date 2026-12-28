@@ -69,7 +69,7 @@ Nino 仓库的 [docs/spec/wire-format.md](https://github.com/JasonXuDeveloper/Ni
 
 ## 原始值 [#raw-values]
 
-非托管值（基元类型、枚举、不是 `[NinoType]` 的非托管结构体、[符合条件的 `[NinoType]` 结构体](/zh/docs/v4/defining-types#structs)，以及 `NinoNullable<T>`）按**规范布局**整块写出。规范布局就是 64 位 CoreCLR 给它的布局：每个字段按自然对齐（`decimal` 对齐到 8，`Int128` 对齐到 16），填充写零；`Nullable` 字段没有值时，值的部分也写零。所有运行时写出的字节都一样：自身布局不同时（32 位平台、Mono 和 IL2CPP 上的部分结构体），Nino 逐字段转换。`Nullable<T>`、`ValueTuple`、`KeyValuePair` 和 `DateTimeOffset` 单独出现时从不按原始值写，而是逐项写。放在非托管结构体里时，它们属于结构体的那一整块，同样用规范布局（符合条件的 `[NinoType]` 结构体可以有 `T?` 字段，另外三种和 `nint` 都不行）：`T?` 和集合里可空元素的槽位一样（标志、补到 `T` 对齐的零、值）；值元组的各项放在 64 位 CoreCLR 放的位置（较大的基元项在前，所以 `(int, long)` 先 `long` 后 `int`）；`KeyValuePair` 先键后值；`DateTimeOffset` 按 .NET 10 的存法（先是 `int` 型的偏移分钟数，UTC 时间从第 8 字节开始）；`nint`/`nuint` 占 8 字节。SIMD 向量（`Vector64<T>` 到 `Vector512<T>`）按 x64 的方式对齐；`Vector<T>` 的宽度由 CPU 决定（16、32 或 64 字节），[不能序列化](/zh/docs/v4/struct-layouts#vector-t)。各运行时的差异见[结构体布局](/zh/docs/v4/struct-layouts)。
+非托管值（基元类型、枚举、不是 `[NinoType]` 的非托管结构体、[符合条件的 `[NinoType]` 结构体](/zh/docs/v4/defining-types#structs)，以及 `NinoNullable<T>`）按**规范布局**整块写出。规范布局就是 64 位 CoreCLR 给它的布局：每个字段按自然对齐（`decimal` 对齐到 8，`Int128` 对齐到 16），填充写零；`Nullable` 字段没有值时，值的部分也写零。所有运行时写出的字节都一样：自身布局不同时（32 位平台、Mono 和 IL2CPP 上的部分结构体），Nino 逐字段转换。`Nullable<T>`、`ValueTuple`、`KeyValuePair` 和 `DateTimeOffset` 单独出现时从不按原始值写，而是逐项写。放在非托管结构体里时，它们属于结构体的那一整块，同样用规范布局（符合条件的 `[NinoType]` 结构体可以有 `T?` 字段，另外三种和 `nint` 都不行）：`T?` 和集合里可空元素的槽位一样（标志、补到 `T` 对齐的零、值）；值元组的各项放在 64 位 CoreCLR 放的位置（较大的基元项在前，所以 `(int, long)` 先 `long` 后 `int`）；`KeyValuePair` 先键后值；`DateTimeOffset` 按 .NET 10 的存法（先是 `int` 型的偏移分钟数，UTC 时间从第 8 字节开始）；`nint`/`nuint` 占 8 字节。代表多个值的字段，也就是内联数组（`[InlineArray(N)]`）唯一的字段和固定大小缓冲区（`fixed int X[N]`），把 N 个元素挨个写出，不写个数（见[内联数组与固定大小缓冲区](/zh/docs/v4/struct-layouts#inline-arrays)）。SIMD 向量（`Vector64<T>` 到 `Vector512<T>`）按 x64 的方式对齐；`Vector<T>` 的宽度由 CPU 决定（16、32 或 64 字节），[不能序列化](/zh/docs/v4/struct-layouts#vector-t)。各运行时的差异见[结构体布局](/zh/docs/v4/struct-layouts)。
 
 <Callout type="warn" title="原始字节按原样复制">
 
@@ -117,7 +117,7 @@ Nino 仓库的 [docs/spec/wire-format.md](https://github.com/JasonXuDeveloper/Ni
 
 ## 布局元数据 [#layout-metadata]
 
-生成器为每个 `[NinoType]` 发布一条 `[assembly: NinoTypeLayout(...)]`，说明它怎么写：格式、头、类型 ID、是否为原始值、是否追踪引用、是否可推迟，以及每个成员的名字、类型和编码（`raw(4)`、`string`、`seq(...)`、`map(K,V)`、`type(T)` ……）。规范给出了它的语法。其他语言的代码生成器（例如 [nino-gen](/zh/docs/v4/advanced/codegen)）只读取这份元数据；`nino-gen inspect` 和[布局基线](/zh/docs/v4/evolving-data#layout-baseline)也是：布局基线拿它和你保存的布局比对，报告会弄坏旧数据的改动。参见[布局元数据](/zh/docs/v4/evolving-data#layout-metadata)。
+生成器为每个 `[NinoType]` 发布一条 `[assembly: NinoTypeLayout(...)]`，说明它怎么写：格式、头、类型 ID、是否为原始值、是否追踪引用、是否可推迟，以及每个成员的名字、类型和编码（`raw(4)`、`raw(4)*3`、`string`、`seq(...)`、`map(K,V)`、`type(T)` ……）。规范给出了它的语法。其他语言的代码生成器（例如 [nino-gen](/zh/docs/v4/advanced/codegen)）只读取这份元数据；`nino-gen inspect` 和[布局基线](/zh/docs/v4/evolving-data#layout-baseline)也是：布局基线拿它和你保存的布局比对，报告会弄坏旧数据的改动。参见[布局元数据](/zh/docs/v4/evolving-data#layout-metadata)。
 
 ## 校验 [#validation]
 

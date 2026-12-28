@@ -67,11 +67,11 @@
       "severity": "error",
       "codeFix": true,
       "en": {
-        "problem": "The type must be `partial`: it serializes non-public members that generated code reaches through an accessor inside the type (before .NET 8; for generic types before .NET 9, or a member of a generic base with other type arguments), or it is `[NinoPooled]`",
+        "problem": "The type must be `partial`: it serializes non-public members that generated code reaches through an accessor inside the type (before .NET 8; for generic types before .NET 9, or a member of a generic base with other type arguments; a fixed-size buffer on every version), or it is `[NinoPooled]`",
         "fix": "Make the type and its containers `partial`"
       },
       "zh": {
-        "problem": "类型必须是 `partial`：它要序列化的非公开成员需要通过类型内部的访问器访问（.NET 8 之前；泛型类型在 .NET 9 之前，或成员来自类型参数不同的泛型基类），或者标了 `[NinoPooled]`",
+        "problem": "类型必须是 `partial`：它要序列化的非公开成员需要通过类型内部的访问器访问（.NET 8 之前；泛型类型在 .NET 9 之前，或成员来自类型参数不同的泛型基类；固定大小缓冲区则不分版本），或者标了 `[NinoPooled]`",
         "fix": "把这个类型及其外层类型声明为 `partial`"
       }
     },
@@ -305,11 +305,11 @@
       "severity": "warning",
       "codeFix": true,
       "en": {
-        "problem": "`[NinoMember]` on a member that is never serialized (static, constant, indexer, fixed-size buffer, a property without a getter or implemented explicitly (for a `[NinoType]` interface, the interface's member is written in its place: mark that one), a property without a setter that no constructor takes, or `[field: NinoMember]`): nothing is written for it; this is the only diagnostic about that attribute",
+        "problem": "`[NinoMember]` on a member that is never serialized (static, constant, indexer, a property without a getter or implemented explicitly (for a `[NinoType]` interface, the interface's member is written in its place: mark that one), a property without a setter that no constructor takes, or `[field: NinoMember]`): nothing is written for it; this is the only diagnostic about that attribute",
         "fix": "Remove `[NinoMember]`; to serialize a get-only auto-property, give a constructor a parameter of its name"
       },
       "zh": {
-        "problem": "`[NinoMember]` 标在永远不会序列化的成员上（静态成员、常量、索引器、固定大小缓冲区、没有 getter 或显式实现接口的属性（`[NinoType]` 接口时写出的是接口的成员，请标在它上面）、没有 setter 且没有构造函数接收的属性，或 `[field: NinoMember]`）：这个成员什么都不写；关于这个特性只报这一条诊断",
+        "problem": "`[NinoMember]` 标在永远不会序列化的成员上（静态成员、常量、索引器、没有 getter 或显式实现接口的属性（`[NinoType]` 接口时写出的是接口的成员，请标在它上面）、没有 setter 且没有构造函数接收的属性，或 `[field: NinoMember]`）：这个成员什么都不写；关于这个特性只报这一条诊断",
         "fix": "去掉 `[NinoMember]`；要序列化只读自动属性，给构造函数加一个同名参数"
       }
     },
@@ -689,6 +689,20 @@
       "zh": {
         "problem": "成员是字典的 `ValueCollection`，或者里面装着它：能写，但数据里没有键，读取时抛 `NotSupportedException`",
         "fix": "改用 `List<TValue>`；键也要保留的话，直接用字典（见[视图](/zh/docs/v4/types#views)）"
+      }
+    },
+    {
+      "id": "NINO047",
+      "category": "the-type",
+      "severity": "error",
+      "codeFix": true,
+      "en": {
+        "problem": "An [inline array or fixed-size buffer](/en/docs/v4/struct-layouts#inline-arrays) that Nino could write only in part: an inline array of a type that is not unmanaged (`string`) and has no formatter, as a member, an element, a type argument or the value of a `NinoSerializer`/`NinoDeserializer` call; an inline array marked `[NinoType]` that is not copied as raw memory; a buffer over 1 MiB; `[NinoMemberFormatter]` on a buffer",
+        "fix": "Use an array, or declare a formatter for the type; remove `[NinoType]` from an inline array of unmanaged values, which is written whole without it"
+      },
+      "zh": {
+        "problem": "[内联数组或固定大小缓冲区](/zh/docs/v4/struct-layouts#inline-arrays)没法完整写出：元素不是非托管类型（如 `string`）、又没有格式化器的内联数组，不管是作为成员、元素、类型参数，还是 `NinoSerializer`/`NinoDeserializer` 调用的值；标了 `[NinoType]` 却不能按原始内存写的内联数组；超过 1 MiB 的缓冲区；标在缓冲区上的 `[NinoMemberFormatter]`",
+        "fix": "改用数组，或者为这个类型声明格式化器；元素为非托管类型的内联数组，去掉 `[NinoType]` 就能完整写出"
       }
     },
     {

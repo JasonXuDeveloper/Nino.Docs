@@ -92,6 +92,48 @@ public struct SampleRecord
 }
 ```
 
+## Inline Arrays and Fixed-Size Buffers [#inline-arrays]
+
+C# has two ways to hold several values in one field of a struct: an inline array (`[InlineArray(N)]`, .NET 8+), whose one field stands for N elements, and a fixed-size buffer (`fixed int X[N]`, in Unity too). Nino writes all N elements one after the other, with no count in front, wherever such a struct can stand: alone, as a member, in an array, a list or a dictionary, or inside another struct.
+
+```csharp title="InputFrame.cs"
+using System.Runtime.CompilerServices;
+using Nino.Core;
+
+[NinoType]
+public unsafe struct InputFrame
+{
+    public byte Player;
+    public fixed short Axes[3]; // a fixed-size buffer: three values inside the struct
+    public int Tick;
+}
+
+// An inline array of four item ids, 16 bytes. It needs no [NinoType].
+[InlineArray(4)]
+public struct Hotbar
+{
+    private int _item;
+}
+```
+
+`InputFrame` holding `{1, {2, 3, 4}, 5}` is 12 bytes:
+
+| Bytes               | Meaning        |
+| ------------------- | -------------- |
+| `01`                | Player = 1     |
+| `00`                | padding to 2   |
+| `02 00 03 00 04 00` | Axes = 2, 3, 4 |
+| `05 00 00 00`       | Tick = 5       |
+
+- **N is part of the format.** Nothing in the data says how many elements there are, so changing `N` breaks old and new data alike, as changing a field's type does. With a [layout baseline](/en/docs/v4/evolving-data#layout-baseline), NINO034 reports it. For a length that varies, use an array or a list.
+- **Every element is treated as a field of its type**: its padding is written as zeros, and with `NinoSettings.Untrusted` a `bool`, `DateTime`, `decimal` or `T?` is checked in each element.
+- **Other languages get an array of that length**: `Axes` is `[3]int16` in Go, `[i16; 3]` in Rust and an `Int16Array` of 3 in TypeScript ([Types in Each Language](/en/docs/v4/advanced/codegen#types)).
+- **What Nino could write only in part is error NINO047**: an inline array of a type that is not unmanaged, such as `string`; an inline array marked `[NinoType]` that is not copied as raw memory (remove the attribute: it is written whole without it); a buffer over 1 MiB.
+
+<Callout title="Data from rc.10 and earlier">
+These releases wrote at most the first element, without an error. The others are not in that data: serialize such values again from their source.
+</Callout>
+
 ## `Vector<T>` Is Not Serializable [#vector-t]
 
 `System.Numerics.Vector<T>` is 16, 32 or 64 bytes, chosen by the CPU (the [specification](https://github.com/JasonXuDeveloper/Nino/blob/main/docs/spec/wire-format.md#3-primitive-and-bcl-values) lists which host has which). No layout carries it between hosts: the 32 bytes an x64 server writes do not fit the 16-byte `Vector<T>` of a phone. So Nino writes no type that is or holds one, alone or inside anything (arrays, collections and classes deriving from one, as in `class Lanes : List<Vector<int>>`, tuples, `T?`, plain structs at any depth). The analyzer reports error NINO029 on the member or the `NinoSerializer`/`NinoDeserializer` call, and a type it did not see (resolved at run time, boxed, from another assembly) throws `NotSupportedException` the first time its formatter is needed, before a byte is written or read; a formatter called by hand (an `UnmanagedFormatter<T>` you create, `Writer.Write`) throws it when it writes or reads the value. `Vector64<T>` to `Vector512<T>` have a fixed size and are serializable.
