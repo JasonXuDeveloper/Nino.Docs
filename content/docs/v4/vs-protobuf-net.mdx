@@ -1,7 +1,7 @@
 ---
 title: Nino vs protobuf-net
 seoTitle: "Nino vs protobuf-net: Protocol Buffers or Nino in .NET – Nino v4 Docs"
-description: "Nino v4 compared with protobuf-net 3.4.40: Protocol Buffers against Nino's format, speed per benchmark group, reading untrusted data, a feature matrix, where protobuf-net is ahead, and switching from [ProtoContract] to [NinoType]."
+description: "Nino v4 compared with protobuf-net 3.4.68: Protocol Buffers against Nino's format, speed per benchmark group, reading untrusted data, a feature matrix, where protobuf-net is ahead, and switching from [ProtoContract] to [NinoType]."
 icon: Swords
 ---
 
@@ -12,7 +12,7 @@ icon: Swords
   }}
 />
 
-[protobuf-net](https://github.com/protobuf-net/protobuf-net) is, in its README's words, "a contract based serializer for .NET code, that happens to write data in the protocol buffers serialization format": you annotate your C# types, and it reads and writes the [Protocol Buffers](https://protobuf.dev) wire format that every protobuf implementation understands. This page compares Nino v4 with protobuf-net **3.4.40**, the version Nino's benchmark runs, using protobuf-net's README, its documentation at [docs.protobuf-net.dev](https://docs.protobuf-net.dev/) and its release notes for its features, and Nino's source for Nino's; behavior marked "tested" was checked with 3.4.40 in a test program. Where we could not verify a feature, it is left out. Google's own runtime writes the same format from `.proto` schemas: see [Nino vs Google.Protobuf](/en/docs/v4/vs-google-protobuf). How all of them compare is on [Choosing a Serializer](/en/docs/v4/compare).
+[protobuf-net](https://github.com/protobuf-net/protobuf-net) is, in its README's words, "a contract based serializer for .NET code, that happens to write data in the protocol buffers serialization format": you annotate your C# types, and it reads and writes the [Protocol Buffers](https://protobuf.dev) wire format that every protobuf implementation understands. This page compares Nino v4 with protobuf-net **3.4.68**, the version Nino's benchmark runs, using protobuf-net's README, its documentation at [docs.protobuf-net.dev](https://docs.protobuf-net.dev/) and its release notes for its features, and Nino's source for Nino's; behavior marked "tested" was checked with 3.4.68 in a test program. Where we could not verify a feature, it is left out. Google's own runtime writes the same format from `.proto` schemas: see [Nino vs Google.Protobuf](/en/docs/v4/vs-google-protobuf). How all of them compare is on [Choosing a Serializer](/en/docs/v4/compare).
 
 ## Two Formats [#formats]
 
@@ -40,7 +40,7 @@ protobuf-net has no separate mode for untrusted data; its documentation covers t
 
 Nino reads untrusted data in its default mode; [`NinoSettings.Untrusted`](/en/docs/v4/security#untrusted-mode) adds the checks that cost time on every read.
 
-<Matrix columns={['Nino v4', 'protobuf-net 3.4.40']} rows={[
+<Matrix columns={['Nino v4', 'protobuf-net 3.4.68']} rows={[
   { label: 'Safe for untrusted data without an option', cells: [['yes', <>every read checks lengths, depth, types and hash buckets (<a href="/en/docs/v4/security#guarantees">Guarantees</a>)</>], 'partial: no separate mode; bound the input size yourself, per its documentation'] },
   { label: 'The data cannot name a type to create', cells: ['yes: type ids of the declared type\'s registered subtypes only', 'yes: dynamic typing is not implemented in v3'] },
   { label: 'Memory in proportion to the input', cells: ['yes: counts checked against the bytes left; a collection allocates ahead of its elements at most 16 times the bytes left', 'yes: up to about 24 times the payload for packed integers, by its documentation'] },
@@ -53,7 +53,7 @@ What stays the application's job either way (the values themselves, the size of 
 
 ## Feature Matrix [#feature-matrix]
 
-<Matrix columns={['Nino v4', 'protobuf-net 3.4.40']} rows={[
+<Matrix columns={['Nino v4', 'protobuf-net 3.4.68']} rows={[
   { group: 'Platforms' },
   { label: 'Minimum .NET target', cells: [['partial', <><code>netstandard2.1</code>: not Microsoft's .NET Framework 4.x</>], ['yes', <><code>netstandard2.0</code>, .NET Framework 4.6.2+</>]] },
   { label: 'Unity', cells: ['yes: 2022.3+, one OpenUPM package', 'n/a: not documented'] },

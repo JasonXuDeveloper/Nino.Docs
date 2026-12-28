@@ -175,13 +175,13 @@ export const otherLibs: {
   /** Left out of every headline (the home page, hasWorkloads, BenchValue's workloads.*): Nino's README gives it no range */
   headline?: false;
 }[] = [
-  // Every class that declares its cases, but the cases its 1.1.9 cannot run (Nino's
+  // Every class that declares its cases, but the cases its 2.0.0-rc.3 cannot run (Nino's
   // runtimes/csharp/benchmarks/README.md, LuminPack); its bytes are not canonical
   {
     key: 'luminpack',
     prefix: 'LuminPack',
     label: 'LuminPack',
-    version: '1.1.9',
+    version: '2.0.0-rc.3',
     na: true,
     headline: false,
   },
@@ -189,20 +189,20 @@ export const otherLibs: {
     key: 'messagepack',
     prefix: 'MessagePack',
     label: 'MessagePack',
-    version: '3.1.12',
+    version: '3.2.0',
   },
   // WorkloadTest only, on its own protoc-generated messages (the same values and field numbers as protobuf-net's)
   {
     key: 'googleprotobuf',
     prefix: 'GoogleProtobuf',
     label: 'Google.Protobuf',
-    version: '3.36.2',
+    version: '3.37.1',
   },
   {
     key: 'protobuf',
     prefix: 'Protobuf',
     label: 'protobuf-net',
-    version: '3.4.40',
+    version: '3.4.68',
   },
   // WorkloadTest only, source-generated, UTF-8; the version is the runtime's
   {

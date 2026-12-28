@@ -1,7 +1,7 @@
 ---
 title: Nino 与 protobuf-net 对比
 seoTitle: "Nino 与 protobuf-net 对比：.NET 里用 Protocol Buffers 还是 Nino – Nino v4 文档"
-description: "Nino v4 对比 protobuf-net 3.4.40：Protocol Buffers 与 Nino 的格式、各用例组的速度、读取不可信数据、功能矩阵、protobuf-net 强在哪里，以及从 [ProtoContract] 换到 [NinoType]。"
+description: "Nino v4 对比 protobuf-net 3.4.68：Protocol Buffers 与 Nino 的格式、各用例组的速度、读取不可信数据、功能矩阵、protobuf-net 强在哪里，以及从 [ProtoContract] 换到 [NinoType]。"
 icon: Swords
 ---
 
@@ -12,7 +12,7 @@ icon: Swords
   }}
 />
 
-[protobuf-net](https://github.com/protobuf-net/protobuf-net) 用它 README 的话说，是“一个基于契约的 .NET 序列化库，碰巧写出的是 protocol buffers 序列化格式”（"a contract based serializer for .NET code, that happens to write data in the protocol buffers serialization format"）：你给 C# 类型加上特性，它读写所有 protobuf 实现都认识的 [Protocol Buffers](https://protobuf.dev) 二进制格式。本页对比 Nino v4 和 protobuf-net **3.4.40**，也就是 Nino 基准测试所用的版本：protobuf-net 的功能以它的 README、[docs.protobuf-net.dev](https://docs.protobuf-net.dev/) 上的文档和发布说明为准，Nino 的功能以 Nino 源码为准；标注“实测”的行为，是用 3.4.40 写测试程序验证过的。无法核实的功能，一律不列出。Google 官方的运行时从 `.proto` schema 出发，写的也是这种格式，见 [Nino 与 Google.Protobuf 对比](/zh/docs/v4/vs-google-protobuf)。所有库放在一起比，见[序列化库选型](/zh/docs/v4/compare)。
+[protobuf-net](https://github.com/protobuf-net/protobuf-net) 用它 README 的话说，是“一个基于契约的 .NET 序列化库，碰巧写出的是 protocol buffers 序列化格式”（"a contract based serializer for .NET code, that happens to write data in the protocol buffers serialization format"）：你给 C# 类型加上特性，它读写所有 protobuf 实现都认识的 [Protocol Buffers](https://protobuf.dev) 二进制格式。本页对比 Nino v4 和 protobuf-net **3.4.68**，也就是 Nino 基准测试所用的版本：protobuf-net 的功能以它的 README、[docs.protobuf-net.dev](https://docs.protobuf-net.dev/) 上的文档和发布说明为准，Nino 的功能以 Nino 源码为准；标注“实测”的行为，是用 3.4.68 写测试程序验证过的。无法核实的功能，一律不列出。Google 官方的运行时从 `.proto` schema 出发，写的也是这种格式，见 [Nino 与 Google.Protobuf 对比](/zh/docs/v4/vs-google-protobuf)。所有库放在一起比，见[序列化库选型](/zh/docs/v4/compare)。
 
 ## 两种格式 [#formats]
 
@@ -40,7 +40,7 @@ protobuf-net 没有专门读不可信数据的模式；它的文档讲了应该�
 
 Nino 的默认模式就能读不可信数据；[`NinoSettings.Untrusted`](/zh/docs/v4/security#untrusted-mode) 再加上那些每次读取都要多花时间的检查。
 
-<Matrix columns={['Nino v4', 'protobuf-net 3.4.40']} rows={[
+<Matrix columns={['Nino v4', 'protobuf-net 3.4.68']} rows={[
   { label: '不设任何选项就能安全读取不可信数据', cells: [['yes', <>每次读取都检查长度、深度、类型和哈希桶（<a href="/zh/docs/v4/security#guarantees">保证</a>）</>], 'partial: 没有专门的模式；按它的文档，输入大小要你自己限制'] },
   { label: '数据无法指定要创建的类型', cells: ['yes: 只接受声明类型已注册子类型的类型 ID', 'yes: 第 3 版没有实现动态类型'] },
   { label: '内存与输入成比例', cells: ['yes: 元素个数先和剩余字节比；集合在读到元素之前最多预先分配剩余字节数的 16 倍', 'yes: 按它的文档，packed 整数最多约为载荷的 24 倍'] },
@@ -53,7 +53,7 @@ Nino 的默认模式就能读不可信数据；[`NinoSettings.Untrusted`](/zh/do
 
 ## 功能矩阵 [#feature-matrix]
 
-<Matrix columns={['Nino v4', 'protobuf-net 3.4.40']} rows={[
+<Matrix columns={['Nino v4', 'protobuf-net 3.4.68']} rows={[
   { group: '平台' },
   { label: '最低 .NET 目标', cells: [['partial', <><code>netstandard2.1</code>：不含微软的 .NET Framework 4.x</>], ['yes', <><code>netstandard2.0</code>、.NET Framework 4.6.2+</>]] },
   { label: 'Unity', cells: ['yes: 2022.3+，一个 OpenUPM 包', 'n/a: 未见文档说明'] },
