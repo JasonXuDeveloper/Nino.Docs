@@ -1,7 +1,7 @@
 ---
 title: Nino 与 MessagePack 对比
 seoTitle: "Nino 与 MessagePack for C# 对比：格式、不可信输入、速度与功能 – Nino v4 文档"
-description: "Nino v4 对比 MessagePack for C# 3.1.12：两种格式、各用例组的速度、读取不可信数据、功能矩阵、MessagePack 强在哪里，以及从 [MessagePackObject] 换到 [NinoType]。"
+description: "Nino v4 对比 MessagePack for C# 3.2.0：两种格式、各用例组的速度、读取不可信数据、功能矩阵、MessagePack 强在哪里，以及从 [MessagePackObject] 换到 [NinoType]。"
 icon: Swords
 ---
 
@@ -12,7 +12,7 @@ icon: Swords
   }}
 />
 
-[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp)（MessagePack-CSharp）是 .NET 里用得最广的二进制序列化库之一。它写的是 [MessagePack](https://msgpack.org) 格式，许多语言都有读取它的库。本页对比 Nino v4 和 MessagePack for C# **3.1.12**，也就是 Nino 基准测试所用的版本：MessagePack 的功能以它的 README 和源码为准，Nino 的功能以 Nino 源码为准；标注“实测”的行为，是用 3.1.12 写测试程序验证过的。MessagePack 已经公布了 4.0 预览版，本页讲的是 3.x。无法核实的功能，一律不列出。两者和 MemoryPack、protobuf、System.Text.Json 比起来怎样，见[序列化库选型](/zh/docs/v4/compare)。
+[MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp)（MessagePack-CSharp）是 .NET 里用得最广的二进制序列化库之一。它写的是 [MessagePack](https://msgpack.org) 格式，许多语言都有读取它的库。本页对比 Nino v4 和 MessagePack for C# **3.2.0**，也就是 Nino 基准测试所用的版本：MessagePack 的功能以它的 README 和源码为准，Nino 的功能以 Nino 源码为准；标注“实测”的行为，是用 3.2.0 写测试程序验证过的。MessagePack 已经公布了 4.0 预览版，本页讲的是 3.x。无法核实的功能，一律不列出。两者和 MemoryPack、protobuf、System.Text.Json 比起来怎样，见[序列化库选型](/zh/docs/v4/compare)。
 
 ## 两种格式 [#formats]
 
@@ -41,7 +41,7 @@ MessagePack 的 README 警告：“取决于反序列化时使用的设置，不
 
 Nino 的默认模式就能读不可信数据；[`NinoSettings.Untrusted`](/zh/docs/v4/security#untrusted-mode) 再加上那些每次读取都要多花时间的检查。
 
-<Matrix columns={['Nino v4', 'MessagePack 3.1.12']} rows={[
+<Matrix columns={['Nino v4', 'MessagePack 3.2.0']} rows={[
   { label: '不设任何选项就能安全读取不可信数据', cells: [['yes', <>每次读取都检查长度、深度、类型和哈希桶（<a href="/zh/docs/v4/security#guarantees">保证</a>）</>], ['partial', <><code>MessagePackSecurity.UntrustedData</code>，每次调用传入或设为默认选项</>]] },
   { label: '数据无法指定要创建的类型', cells: ['yes: 只接受声明类型已注册子类型的类型 ID', ['partial', <>标准解析器如此；Typeless API 和 <code>TypelessFormatter</code> 会读取程序集限定的类型名</>]] },
   { label: '内存与输入成比例', cells: ['yes: 元素个数先和剩余字节比；集合在读到元素之前最多预先分配剩余字节数的 16 倍', 'yes: 超出数据长度的元素个数在分配之前就被拒绝（实测）'] },
@@ -55,7 +55,7 @@ Nino 的默认模式就能读不可信数据；[`NinoSettings.Untrusted`](/zh/do
 
 ## 功能矩阵 [#feature-matrix]
 
-<Matrix columns={['Nino v4', 'MessagePack 3.1.12']} rows={[
+<Matrix columns={['Nino v4', 'MessagePack 3.2.0']} rows={[
   { group: '平台' },
   { label: '最低 .NET 目标', cells: [['partial', <><code>netstandard2.1</code>：不含微软的 .NET Framework 4.x</>], ['yes', <><code>netstandard2.0</code>，另有针对 .NET 8+ 和 .NET Framework 的路径</>]] },
   { label: 'Unity', cells: ['yes: 2022.3+，一个 OpenUPM 包', 'yes: 2022.3.12f1+，NuGetForUnity 加 git 包'] },

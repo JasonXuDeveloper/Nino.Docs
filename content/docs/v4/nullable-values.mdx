@@ -147,16 +147,17 @@ Up to rc.10 an unmanaged `[NinoType]` struct with a `T?` field was written membe
 - **A presence byte is 0 or 1.** A single `T?`, every slot of a collection and the byte before a sealed class are checked on every read: anything else throws [`NinoDataException`](/en/docs/v4/security#ninodataexception). So does a `bool?` whose value byte is not 0 or 1.
 - **The bytes are the same on every platform.** Where a runtime lays `Nullable<T>` out another way (32-bit x86, old Mono), Nino converts element by element into the same bytes ([Portable by Design](/en/docs/v4/platforms#portable-by-design)).
 
-A raw struct and a `NinoNullable<T>` are copied as one block, so their checks cost time on every read; [`NinoSettings.Untrusted`](/en/docs/v4/security#untrusted-mode) turns them on:
+The slots of a collection, raw structs and `NinoNullable<T>` are copied as one block. Beyond the presence byte of each slot, checking them costs time on every read, so [`NinoSettings.Untrusted`](/en/docs/v4/security#untrusted-mode) turns it on:
 
 <Matrix corner="Input" columns={['Default', 'Untrusted']} rows={[
   { label: <>A presence byte other than 0 or 1: a single <code>T?</code>, a slot of a collection, a sealed class</>, cells: ['yes', 'yes'] },
   { label: <>The flag of a <code>T?</code> field <strong>inside a raw struct</strong> other than 0 or 1</>, cells: ['no: copied unchecked', 'yes'] },
   { label: <>A <code>NinoNullable&lt;T&gt;</code> whose presence is not 0 or 1, has a byte set above its first, or whose value is not zeros when absent</>, cells: ['no: copied unchecked', 'yes'] },
+  { label: <>In a slot of a collection or a <code>T?</code> field of a raw struct: padding that is not zero, or an absent value that is not zero</>, cells: ['no', 'yes'] },
   { label: <>A value behind the presence byte that its type never holds: a <code>DateTime</code> past <code>DateTime.MaxValue</code>, a <code>decimal</code> with a scale above 28</>, cells: ['no', 'yes'] },
 ]} />
 
-The padding and the absent value of a `T?` slot or field are read as they come in either mode: they never change `HasValue`, but `GetValueOrDefault()` of such a null can return what the data held. In the default mode a `NinoNullable<T>` also keeps a value behind an absent presence, and writes it back as it is. Read data from a source you do not trust with `Untrusted` set: [What Is Rejected](/en/docs/v4/security#what-is-rejected) has the full list.
+Nino writes the padding and the absent value of a `T?` as zeros, so other bytes there come from another writer or were crafted. The default mode reads them as they are: `HasValue` is right, but `GetValueOrDefault()` of such a null returns what the data held. Writing the value again clears them in a `T?`; a `NinoNullable<T>` writes them back as they are. `Untrusted` rejects them. Read data from a source you do not trust with it set: [What Is Rejected](/en/docs/v4/security#what-is-rejected) has the full list.
 
 ## `NinoNullable<T>` [#nino-nullable]
 
@@ -288,7 +289,7 @@ The bytes differ between the two libraries either way: [Switching from MemoryPac
 | `T?` of a raw `T` as the field of a raw struct | `T \| null` | `*T` | `Option<T>` |
 | `NinoNullable<T>` | `NinoNullable<T>` | `nino.NinoNullable[T]` | `nino::NinoNullable<T>` |
 
-An `int?[]`, a `List<int?>` or a `HashSet<int?>` is a `NullableSlot<number>[]` (or `Set<NullableSlot<number>>`), a `[]nino.NullableSlot[int32]` and a `Vec<nino::NullableSlot<i32>>`. TypeScript's two names are aliases of `T | null` that only say which encoding a member has. Go's are values, `HasValue` and `Value`, with no pointer per element: `nino.NullableSlotOf(v)` and `nino.NinoNullableOf(v)` make one, and a slice of numbers is read and written as one block. In Go's struct tags, `[]nino.NullableSlot[T]` is a collection of `T?` and a `[]*T` a single `T?` per element. The three runtimes always check a `NinoNullable<T>` in full, as .NET does in `Untrusted` mode. Per language: [TypeScript](/en/docs/v4/advanced/typescript#type-mapping), [Go](/en/docs/v4/advanced/go#values), [Rust](/en/docs/v4/advanced/rust#types).
+An `int?[]`, a `List<int?>` or a `HashSet<int?>` is a `NullableSlot<number>[]` (or `Set<NullableSlot<number>>`), a `[]nino.NullableSlot[int32]` and a `Vec<nino::NullableSlot<i32>>`. TypeScript's two names are aliases of `T | null` that only say which encoding a member has. Go's are values, `HasValue` and `Value`, with no pointer per element: `nino.NullableSlotOf(v)` and `nino.NinoNullableOf(v)` make one, and a slice of numbers is read and written as one block. In Go's struct tags, `[]nino.NullableSlot[T]` is a collection of `T?` and a `[]*T` a single `T?` per element. The three runtimes always check `T?` slots and `NinoNullable<T>` in full, padding and absent values included, as .NET does in `Untrusted` mode. Per language: [TypeScript](/en/docs/v4/advanced/typescript#type-mapping), [Go](/en/docs/v4/advanced/go#values), [Rust](/en/docs/v4/advanced/rust#types).
 
 ## Pitfalls [#pitfalls]
 

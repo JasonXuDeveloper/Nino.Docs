@@ -1,7 +1,7 @@
 ---
 title: 基准测试：.NET 运行速度
 seoTitle: "Nino .NET 基准测试：序列化与反序列化速度对比 MemoryPack、MessagePack、Protobuf 和 System.Text.Json – Nino v4 文档"
-description: "Nino v4 在 .NET 10 上对比 v3（3.3.13）、MemoryPack 1.22.0、LuminPack 1.1.9、MessagePack 3.1.12、protobuf-net 3.4.40、Google.Protobuf 3.36.2 和 System.Text.Json 的序列化与反序列化耗时，涵盖真实负载和单个类型，附测量方法和复现代码。"
+description: "Nino v4 在 .NET 10 上对比 v3（3.3.13）、MemoryPack 1.22.0、LuminPack 2.0.0-rc.3、MessagePack 3.2.0、protobuf-net 3.4.68、Google.Protobuf 3.37.1 和 System.Text.Json 的序列化与反序列化耗时，涵盖真实负载和单个类型，附测量方法和复现代码。"
 icon: ChartColumn
 ---
 
@@ -43,10 +43,10 @@ icon: ChartColumn
 | 对比对象 | 原因 | 测量内容 |
 | --- | --- | --- |
 | [MemoryPack](https://github.com/Cysharp/MemoryPack) **1.22.0** | .NET 上用得最广的二进制序列化库里最快的一个，和 Nino 一样基于源生成器 | 所有分组：[真实负载](#workloads)、[基础类型](#basic-types)、[多态](#polymorphism)、[可空值](#nullable-values)、[集合](#common-types-and-collections)、[复用实例](#pooling)、[引用追踪与版本容错](#reference-tracking-and-version-tolerance)、[其他](#others) |
-| [LuminPack](https://github.com/TheLight-233/LuminPack) **1.1.9** | 从 MemoryPack 派生出来的二进制序列化库，同样基于源生成器 | 自己声明用例的测试类里，MemoryPack 跑的用例它都跑；1.1.9 出错的标 error（[LuminPack](#luminpack)） |
-| [MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp) **3.1.12** | .NET 里最常用的二进制格式 | [真实负载](#workloads)，以及它的格式能写出的所有用例（[MessagePack 与 protobuf-net](#messagepack-and-protobuf-net)） |
-| [protobuf-net](https://github.com/protobuf-net/protobuf-net) **3.4.40** | .NET 里最常用的 Protocol Buffers 库 | [真实负载](#workloads)，以及它的格式能写出的所有用例（[MessagePack 与 protobuf-net](#messagepack-and-protobuf-net)） |
-| [Google.Protobuf](https://github.com/protocolbuffers/protobuf/tree/main/csharp) **3.36.2** | Google 官方的 Protocol Buffers 运行时 | [真实负载](#workloads)、[基础类型](#basic-types)、[多态](#polymorphism)和[可空值](#nullable-values)，用 protoc 生成的类型 |
+| [LuminPack](https://github.com/TheLight-233/LuminPack) **2.0.0-rc.3** | 从 MemoryPack 派生出来的二进制序列化库，同样基于源生成器 | 自己声明用例的测试类里，MemoryPack 跑的用例它都跑；2.0.0-rc.3 出错的标 error（[LuminPack](#luminpack)） |
+| [MessagePack for C#](https://github.com/MessagePack-CSharp/MessagePack-CSharp) **3.2.0** | .NET 里最常用的二进制格式 | [真实负载](#workloads)，以及它的格式能写出的所有用例（[MessagePack 与 protobuf-net](#messagepack-and-protobuf-net)） |
+| [protobuf-net](https://github.com/protobuf-net/protobuf-net) **3.4.68** | .NET 里最常用的 Protocol Buffers 库 | [真实负载](#workloads)，以及它的格式能写出的所有用例（[MessagePack 与 protobuf-net](#messagepack-and-protobuf-net)） |
+| [Google.Protobuf](https://github.com/protocolbuffers/protobuf/tree/main/csharp) **3.37.1** | Google 官方的 Protocol Buffers 运行时 | [真实负载](#workloads)、[基础类型](#basic-types)、[多态](#polymorphism)和[可空值](#nullable-values)，用 protoc 生成的类型 |
 | [System.Text.Json](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/overview)（.NET 10） | .NET 自带的 JSON 序列化库 | [真实负载](#workloads)、[基础类型](#basic-types)、[多态](#polymorphism)和[可空值](#nullable-values)，用它的源生成器 |
 | Nino v3 **3.3.13** | v3 API 的最后一个版本，也就是你要从它升级的版本 | 和 v4 在同一台机器上前后紧挨着测运行时性能（**Nino v3** 的条和列），以及[构建时间](/zh/docs/v4/benchmarks-build) |
 
@@ -93,10 +93,10 @@ MessagePack 3（MessagePack-CSharp）和 protobuf-net 3 用同样的类型，读
 
 ### LuminPack [#luminpack]
 
-[LuminPack](https://github.com/TheLight-233/LuminPack) 1.1.9 是从 MemoryPack 派生出来的二进制序列化库，同样基于源生成器。它和 MemoryPack 共用一套模型（`[MemoryPackable]` 旁边加上 `[LuminPackable]`，`[LuminPackUnion]` 沿用 MemoryPack 的标签），序列化用 `LuminPackSerializer.Serialize(in value, LuminBufferWriter)` 写进事先分配好大小、反复复用的写入器，反序列化用 `LuminPackSerializer.Deserialize(ReadOnlySpan<byte>, ref value)`，和其他库一样每次读出新对象。
+[LuminPack](https://github.com/TheLight-233/LuminPack) 2.0.0-rc.3 是从 MemoryPack 派生出来的二进制序列化库，同样基于源生成器。它和 MemoryPack 共用一套模型（`[MemoryPackable]` 旁边加上 `[LuminPackable]`，`[LuminPackUnion]` 沿用 MemoryPack 的标签），序列化用 `LuminPackSerializer.Serialize(in value, LuminBufferWriter)` 写进事先分配好大小、反复复用的写入器，反序列化用 `LuminPackSerializer.Deserialize(ReadOnlySpan<byte>, ref value)`，和其他库一样每次读出新对象。
 
 - **字节不唯一**：非托管值它按内存原样拷贝，填充字节和没有值的 `T?` 也照拷不误，所以同一个值可能写出不同的字节，这一点和 MemoryPack 的 `T?` 一样。它没有别的可空值写法，可空值用例测的就是它的 `T?`。
-- **标 error 或 n/a，不是 “—”**：1.1.9 出错的用例（生成器编译不过模型、抛异常、进程崩溃，或者读回的值和写入的不同），它的条和单元格标 error，图表和表格下方写明是哪个用例、为什么出错；这些用例由发布附带的用例清单声明（基准测试项目里的 `Broken`）。按各库自家 API 计时的场景类（对象池、引用追踪、不可信输入、外部缓冲区、分散对象）没有 LuminPack 的写法，标 n/a。所有用例和原因见基准测试项目 README 的 [LuminPack](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/README.md#luminpack) 一节。
+- **标 error 或 n/a，不是 “—”**：2.0.0-rc.3 出错的用例（生成器编译不过模型、抛异常、进程崩溃，或者读回的值和写入的不同），它的条和单元格标 error，图表和表格下方写明是哪个用例、为什么出错；这些用例由发布附带的用例清单声明（基准测试项目里的 `Broken`）。按各库自家 API 计时的场景类（对象池、引用追踪、不可信输入、外部缓冲区、分散对象）没有 LuminPack 的写法，标 n/a。所有用例和原因见基准测试项目 README 的 [LuminPack](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/README.md#luminpack) 一节。
 - **不进标题数字**：首页和 Nino README 里的倍数区间都不算它，它的耗时只出现在图表和表格里。
 
 每个基准测试的代码见[基准测试代码](#benchmark-code)。
@@ -105,13 +105,13 @@ MessagePack 3（MessagePack-CSharp）和 protobuf-net 3 用同样的类型，读
 
 ## 运行时结果 [#runtime]
 
-所有用例分成八组，下面每组一节，结构都一样：先说这组测什么、该看哪里，再是图表，最后是数据。图表里可以选架构、序列化或反序列化，单看某个库或全部一起看；每根条是那个库的耗时相当于 Nino v4 的几倍（Nino 为 1×），条越长耗时越多，悬停或聚焦柱条能看到具体耗时。v3 3.3.13 没有移植的用例标 n/a，LuminPack 1.1.9 跑不了的用例也标 n/a（[LuminPack](#luminpack)）。图表下方的**数据**展开后是这一组的表格：每个库每次操作的耗时，时间后面的 “· 2.1×” 表示 Nino 快几倍；报告里有的话，还有序列化后的大小和每次调用分配的字节数。“—” 表示这个库表达不了这个用例，n/a 表示 LuminPack 跑不了。
+所有用例分成八组，下面每组一节，结构都一样：先说这组测什么、该看哪里，再是图表，最后是数据。图表里可以选架构、序列化或反序列化，单看某个库或全部一起看；每根条是那个库的耗时相当于 Nino v4 的几倍（Nino 为 1×），条越长耗时越多，悬停或聚焦柱条能看到具体耗时。v3 3.3.13 没有移植的用例标 n/a，LuminPack 2.0.0-rc.3 跑不了的用例也标 n/a（[LuminPack](#luminpack)）。图表下方的**数据**展开后是这一组的表格：每个库每次操作的耗时，时间后面的 “· 2.1×” 表示 Nino 快几倍；报告里有的话，还有序列化后的大小和每次调用分配的字节数。“—” 表示这个库表达不了这个用例，n/a 表示 LuminPack 跑不了。
 
 ### 真实负载 [#workloads]
 
 照着真实应用的数据造的负载（[`WorkloadTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Workloads/WorkloadTest.cs)，类型在 [`Workloads/`](https://github.com/JasonXuDeveloper/Nino/tree/main/runtimes/csharp/benchmarks/Nino.Benchmark/Workloads)），每个库都写一遍、读一遍，本站和 Nino README 的头条数字都出自这里。其中两个是常见序列化基准自带的数据：jvm-serializers 的 `MediaContent`，和一页 Stack Exchange API 数据（Jil、MessagePack-CSharp、MemoryPack 的基准用的都是这套模型）。四个是服务端会发的：结果为接口、带泛型实现的 RPC 调用，上个版本写进缓存的用户资料（Nino 用键控格式、MemoryPack 用版本容错格式来读），两层事件继承外加泛型信封的事件流，以及 1,000 条日志。六个是游戏会发的：组件是接口、读进客户端已有对象的状态同步快照，8 名玩家的帧同步输入帧，MMO 的 AOI 增量，城池、军队和动作共享对象的 SLG 地图区域与卡牌战斗回放，以及上个版本的放置游戏存档，读进游戏手里已有的存档对象。重点看需要绕法的库（见[下文](#workarounds)）：绕法的代价也算在它们的耗时里。这一组和基础类型、多态、可空值三组还多测两个库：
 
-- **Google.Protobuf 3.36.2** 用它自己的消息类型，由 `protoc` 从 [`workloads.proto`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Workloads/workloads.proto)（其他几组是 `cases.proto`）生成：schema 就是同一套模型的 protobuf-net 契约生成的，数据也是从 protobuf-net 写出的字节解析而来，两者写出的 protobuf 消息一样，大小也一样。写用 `WriteTo`，写进复用的 `ArrayBufferWriter<byte>`；读用 `Parser.ParseFrom(ReadOnlySpan<byte>)`。
+- **Google.Protobuf 3.37.1** 用它自己的消息类型，由 `protoc` 从 [`workloads.proto`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Workloads/workloads.proto)（其他几组是 `cases.proto`）生成：schema 就是同一套模型的 protobuf-net 契约生成的，数据也是从 protobuf-net 写出的字节解析而来，两者写出的 protobuf 消息一样，大小也一样。写用 `WriteTo`，写进复用的 `ArrayBufferWriter<byte>`；读用 `Parser.ParseFrom(ReadOnlySpan<byte>)`。
 - **System.Text.Json**（.NET 10）用源生成器（`JsonSerializerContext`），通过复用的 `Utf8JsonWriter` 把 UTF-8 写进 `ArrayBufferWriter<byte>`，读的也是 UTF-8 字节。
 
 <BenchGroup group="workloads" lang="zh" />
@@ -191,7 +191,7 @@ MessagePack 和 System.Text.Json 原生支持 null。MemoryPack 为非托管的 
 
 每个只测一种场景的用例：
 
-- **分散的对象**（[`ScatteredTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Cases/Graphs/ScatteredTest.cs)）：一百万个对象的数组，数组里的顺序和它们在内存里的顺序不一样，就像程序运行久了、对象换过也排过序之后那样：一组是声明为抽象基类的形状，一组是带字符串的小类，都在分配之后打乱，每个元素都是一次缓存未命中。作为对照，还测了按分配顺序排列的同一批形状，以及 8,192 个能留在缓存里的形状。打乱的小类还会读回到已有的数组里（Nino 和 MemoryPack）。Nino 用默认设置，没有打开 [`NinoPrefetchLargeCollections`](/zh/docs/v4/advanced/type-design#large-collections)。
+- **分散的对象**（[`ScatteredTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Cases/Graphs/ScatteredTest.cs)）：一百万个对象的数组，数组里的顺序和它们在内存里的顺序不一样，就像程序运行久了、对象换过也排过序之后那样：一组是声明为抽象基类的形状，一组是带字符串的小类，都在分配之后打乱，每个元素都是一次缓存未命中。作为对照，还测了按分配顺序排列的同一批形状，以及 8,192 个能留在缓存里的形状。打乱的小类还会读回到已有的数组里（Nino 和 MemoryPack）。Nino 用默认设置。
 - **不可信读取**（[`UntrustedTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Cases/Scenarios/UntrustedTest.cs)，只测反序列化）：打开 [`NinoSettings.Untrusted`](/zh/docs/v4/security#untrusted-mode)，读一个由 1,000 个原始结构体组成的列表，结构体里有一个 `DateTime` 和一个 `bool`，每个值的这两个字段都要检查；对照的 MemoryPack 不检查，直接复制。
 - **外部缓冲区**（[`ExternalBufferTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Cases/Scenarios/ExternalBufferTest.cs)）：把 `int[1000]`、`Memory<int>`（1,000 个）和 `SimpleClass[100]` 写进调用方的 `ArrayBufferWriter<byte>`，而不是 Nino 自己的写入器；再从分成三段的 `ReadOnlySequence<byte>` 里读 `int[1000]`，就像管道交过来的数据那样。每个库用的是同一个写入器、同样的三段数据；protobuf-net 没有 `Memory<T>` 的序列化器。
 - **应用数据**（[`AppDataTest`](https://github.com/JasonXuDeveloper/Nino/blob/main/runtimes/csharp/benchmarks/Nino.Benchmark/Cases/Scenarios/AppDataTest.cs)），原先 TypeScript 基准的几个场景，现在每个运行时都跑：1,000 个玩家（数字、文本、数组、字典，外加一个靠类型 ID 区分的宠物）、50 个动物园各 100 只动物（类型 ID 有两层）、100 个订单簿各 50 单、200 篇文章、20 个网格、20 组采样、50 个查找表和 1,000 个事件，每个场景是一个数组。

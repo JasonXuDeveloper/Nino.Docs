@@ -70,6 +70,7 @@ fn main() -> nino::Result<()> {
 | `NinoNullable<T>` | `NinoNullable<T>`，包着一个 `Option<T>`（`.0`、双向 `From`、`Deref`） |
 | 原始结构体里的 `nint`；`nuint`、指针和函数指针 | `i64`；`u64` |
 | 原始结构体里的 `DateTimeOffset` | 结构体 `{ date_time, offset_minutes }` |
+| `fixed T X[N]`、`[InlineArray(N)]` 结构体的字段 | `[T; N]`（元素是 `T?` 时为 `[Option<T>; N]`） |
 | `decimal`、`Guid`、`DateTime`、`DateTimeOffset`、`TimeSpan`、`DateOnly`、`TimeOnly`、`Half`、`Rune`、`Version`、`BigInteger`、`BitArray` | 同名类型；`DateTimeKind` 表示 `DateTime` 的 Kind |
 
 `String` 会把未配对的代理项（.NET 字符串里可能有）换成 U+FFFD；`WideString` 保留原始的 UTF-16 码元，这样的值能逐字节写回（生成代码时用 `Strings="wide"`）。`HashSet<string>` 的元素也是 `Option`（`IndexSet<Option<String>>`），因为 .NET 的 Set 里可以有一个 null；字典的键是非 null 字符串（`IndexMap<String, V>`），因为 .NET 从不写出 null 键。
@@ -131,7 +132,7 @@ pub struct Vec2 { pub x: f32, pub y: f32 }
 | `deferrable = false` | .NET 从不推迟的类型（记录、通过构造函数创建的类型）。不写时从 `layout` 取。 |
 | `layout = "…"` | 类型发布的[布局](/zh/docs/v4/evolving-data#layout-metadata)，编译时核对：成员名和顺序、键、旧键、`[NinoUtf8]`、原始值的大小和偏移。格式、种类、类型 ID 和可推迟性不写时从它取。 |
 
-字段属性有 `index`、`name`（.NET 里的名字，默认是字段名的 PascalCase 形式）、`key`、`former`、`utf8` 和 `skip`。枚举表示多态的声明类型，每个具体类型一个变体；其他类型 ID 一律拒绝。二进制格式表达不了的东西（`usize`、Rust 的 `char`、引用、冲突的键、对不上的 `layout`）都是编译错误，错误信息指明是哪个字段。
+字段属性有 `index`、`name`（.NET 里的名字，默认是字段名的 PascalCase 形式）、`key`、`former`、`utf8` 和 `skip`。原始 `T` 的 `[T; N]` 字段对应固定大小缓冲区；它是 `raw` 结构体唯一的字段时，对应内联数组：N 个值，不写长度。枚举表示多态的声明类型，每个具体类型一个变体；其他类型 ID 一律拒绝。二进制格式表达不了的东西（`usize`、Rust 的 `char`、引用、冲突的键、对不上的 `layout`）都是编译错误，错误信息指明是哪个字段。
 
 ## 手写 impl [#hand-written]
 
@@ -217,7 +218,7 @@ Rust 在编译时实例化泛型，所以用别的类型实参包含自己的泛
 | --- | --- |
 | `derive` | `#[derive(NinoRead, NinoWrite)]`（crate `nino-serialization-derive`） |
 | `indexmap` | `IndexMap` 和 `IndexSet`，保留字节中的顺序，所以映射读回来再写出去逐字节相同。生成的代码需要它，除非用 `Maps="std"`。 |
-| `serde` | 为运行时的值类型实现 serde，带 Nino 编解码器的类型也就能派生 serde（`Serde="true"`）；同时打开了 `indexmap` 和 `uuid` 功能时，也为它们打开 serde |
+| `serde` | 为运行时的值类型实现 serde，带 Nino 编解码器的类型也就能派生 serde（`Serde="true"`）；同时打开了 `indexmap` 和 `uuid` 功能时，也为它们打开 serde；超过 32 个元素的数组 serde 自己不支持，字段上加 `#[serde(with = "nino::serde_array")]`（生成的代码已经加好） |
 | `uuid`、`rust_decimal`、`chrono`、`num-bigint` | Nino 的 `Guid`、`decimal`、日期时间类型和 `BigInteger` 与这些 crate 类型之间的转换 |
 
 完整的 API 和各值类型的 serde 形式见运行时的 [README](https://github.com/JasonXuDeveloper/Nino/tree/main/runtimes/rust)。

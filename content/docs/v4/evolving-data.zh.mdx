@@ -248,6 +248,7 @@ foreach (var layout in typeof(Move).Assembly.GetCustomAttributes<NinoTypeLayoutA
 <Accordion title="成员的编码" id="layout-encodings" value="layout-encodings">
 
 - `raw(n)` 或 `raw(n){...}`：按原始内存拷贝的值（见下文）；单独的 `raw`：大小要到运行时才知道的这类值；
+- `raw(n)*c`：`c` 个这样的值挨个排列，数据里不写个数，用于固定大小缓冲区（`fixed short Axes[3]` 写作 `raw(2)*3`）和[内联数组](/zh/docs/v4/struct-layouts#inline-arrays)的字段。`c` 变了，布局就变了；
 - `string`：默认编码的字符串；`utf8`：`[NinoUtf8]` 字符串；
 - `type(T)`：一个 `[NinoType]`，按它自己的布局写出；`object`：带类型 ID 的 `[NinoType]`；
 - `nullable(E)`：一个存在字节，然后是 `E`（单个 `T?`）；原始 `T` 的 `T?` 在集合或原始结构体里是槽位，写作 `raw(S){hasValue:bool@0:raw(1),value:T@A:...}`，值在 `T` 的对齐处；`NinoNullable<T>` 写作 `raw(2n){hasValue:bool@0:raw(1),value:T@n:...}`，值在 `T` 的大小处（[可空值](/zh/docs/v4/nullable-values#two-formats)）；

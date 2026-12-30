@@ -8,7 +8,11 @@ public partial class Snippets
 {
     public static ITransport transport;
     public static byte[] bytes;
+    public static byte[] first;
+    public static byte[] second;
     public static List<ReadOnlyMemory<byte>> messages;
 
     public static void Apply<T>(T snapshot) { }
+    public static void Use<T>(T[] array) { }
+    public static void Use<T>(T[] array, int offset, int count) { }
 }

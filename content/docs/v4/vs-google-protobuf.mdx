@@ -1,11 +1,11 @@
 ---
 title: Nino vs Google.Protobuf
 seoTitle: "Nino vs Google.Protobuf: Speed, Schema and Migration in C# – Nino v4 Docs"
-description: "Nino v4 compared with Google.Protobuf 3.36.2: Google.Protobuf reads and writes Protocol Buffers with message classes protoc generates from a .proto schema, for any language; Nino serializes your own C# types. The formats, speed per benchmark group, untrusted input, a feature matrix, where Google.Protobuf is ahead, and switching."
+description: "Nino v4 compared with Google.Protobuf 3.37.1: Google.Protobuf reads and writes Protocol Buffers with message classes protoc generates from a .proto schema, for any language; Nino serializes your own C# types. The formats, speed per benchmark group, untrusted input, a feature matrix, where Google.Protobuf is ahead, and switching."
 icon: Swords
 ---
 
-[Google.Protobuf](https://github.com/protocolbuffers/protobuf/tree/main/csharp) is Google's own C# runtime for [Protocol Buffers](https://protobuf.dev). It is schema-first: you write messages in a `.proto` file, `protoc` generates a C# class for each, and programs in any language with a protobuf implementation read the same bytes from the same schema. Nino starts from your C# types instead. This page compares Nino v4 with Google.Protobuf **3.36.2**, the version Nino's benchmark runs, using the Protocol Buffers documentation at [protobuf.dev](https://protobuf.dev) for its features and Nino's source for Nino's. Where we could not verify a feature, it is left out. protobuf-net writes the same format from attributes on C# classes: see [Nino vs protobuf-net](/en/docs/v4/vs-protobuf-net). How all of them compare is on [Choosing a Serializer](/en/docs/v4/compare).
+[Google.Protobuf](https://github.com/protocolbuffers/protobuf/tree/main/csharp) is Google's own C# runtime for [Protocol Buffers](https://protobuf.dev). It is schema-first: you write messages in a `.proto` file, `protoc` generates a C# class for each, and programs in any language with a protobuf implementation read the same bytes from the same schema. Nino starts from your C# types instead. This page compares Nino v4 with Google.Protobuf **3.37.1**, the version Nino's benchmark runs, using the Protocol Buffers documentation at [protobuf.dev](https://protobuf.dev) for its features and Nino's source for Nino's. Where we could not verify a feature, it is left out. protobuf-net writes the same format from attributes on C# classes: see [Nino vs protobuf-net](/en/docs/v4/vs-protobuf-net). How all of them compare is on [Choosing a Serializer](/en/docs/v4/compare).
 
 ## Two Formats [#formats]
 
@@ -32,7 +32,7 @@ Google.Protobuf has no separate mode for untrusted data. A message cannot name a
 
 Nino reads untrusted data in its default mode; [`NinoSettings.Untrusted`](/en/docs/v4/security#untrusted-mode) adds the checks that cost time on every read.
 
-<Matrix columns={['Nino v4', 'Google.Protobuf 3.36.2']} rows={[
+<Matrix columns={['Nino v4', 'Google.Protobuf 3.37.1']} rows={[
   { label: 'Safe for untrusted data without an option', cells: [['yes', <>every read checks lengths, depth, types and hash buckets (<a href="/en/docs/v4/security#guarantees">Guarantees</a>)</>], ['partial', <>no separate mode; a message size limit only with <code>CodedInputStream.CreateWithLimits</code></>]] },
   { label: 'The data cannot name a type to create', cells: ['yes: type ids of the declared type\'s registered subtypes only', ['yes', <>no inheritance; an <code>Any</code> unpacks only into a type you name</>]] },
   { label: 'Memory in proportion to the input', cells: ['yes: counts checked against the bytes left; a collection allocates ahead of its elements at most 16 times the bytes left', 'n/a: not documented'] },
@@ -45,7 +45,7 @@ What stays the application's job either way (the values themselves, the size of 
 
 ## Feature Matrix [#feature-matrix]
 
-<Matrix columns={['Nino v4', 'Google.Protobuf 3.36.2']} rows={[
+<Matrix columns={['Nino v4', 'Google.Protobuf 3.37.1']} rows={[
   { group: 'Platforms' },
   { label: 'Minimum .NET target', cells: [['partial', <><code>netstandard2.1</code>: not Microsoft's .NET Framework 4.x</>], ['yes', <><code>netstandard2.0</code></>]] },
   { label: 'Unity', cells: ['yes: 2022.3+, one OpenUPM package', 'n/a: not documented'] },

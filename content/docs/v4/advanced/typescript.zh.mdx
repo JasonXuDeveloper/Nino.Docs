@@ -196,6 +196,7 @@ useWasm(true);  // 重新打开（在引擎允许的地方）
 | `string`（包括 `[NinoUtf8]`） | `string \| null` | |
 | `byte[]` | `Uint8Array \| null` | 字节的副本 |
 | 数组、`List<T>` 和其他序列 | `T[] \| null` | 设置 [`NumericArrays="typed"`](#typed-arrays) 时数字为类型化数组 |
+| `T[,]`、`T[,,]`、`T[,,,]` | `NinoGrid<TData> \| null` | `lengths` 是各维的长度，`data` 是展平成一维的元素，最后一个下标变得最快：`int[,]` 是 `NinoGrid<Int32Array>`（不管有没有设置 `NumericArrays`，数字都用类型化数组），`int?[,]` 是 `NinoGrid<NullableSlot<number>[]>` |
 | `HashSet<T>` 和其他 Set | `Set<T> \| null` | |
 | `Dictionary<TKey, TValue>` 和其他字典 | `Map<K, V> \| null` | |
 | `ValueTuple`、`KeyValuePair` | `[A, B, ...]` | TypeScript 元组，最多 7 项 |
@@ -205,8 +206,9 @@ useWasm(true);  // 重新打开（在引擎允许的地方）
 | 枚举 | `as const` 对象，以及由它的取值组成的类型 | `[Flags]` 枚举是 `number`（64 位的是 `bigint`）；64 位枚举的取值是 `bigint` |
 | `[NinoType]` 类 | 类 | `extends` 生成的基类，`implements` 生成的接口；抽象类仍是抽象类 |
 | `[NinoType]` 接口 | 接口 | |
-| C# `union` | `A \| B \| ...`，或带标签的 `{ case, value }` | 能靠值区分各分支时是各分支类型的联合，否则给每个分支加上名字作标签，每个分支一个构造函数（`Measure.Int32(42)`）；空 union 是 null：见 [C# union](/zh/docs/v4/advanced/codegen#unions) |
+| C# `union` | `A \| B \| ...`，部分分支是带标签的 `{ case, value }` | 同一类值里排在最前面的分支就是值本身，后面的分支用自己的名字作标签；每个分支一个构造函数，两种写法都由它生成（`Measure.Double(2.5)`）；空 union 是 null：见 [C# union](/zh/docs/v4/advanced/codegen#unions) |
 | 结构体（`[NinoType]` 或按原始内存复制的） | 类 | 原始结构体按各字段的偏移逐个读写，填充字节置零 |
+| `fixed T X[N]`、`[InlineArray(N)]` 结构体的字段 | 数字是类型化数组，其他是 `T[]` | 正好 N 个值，从不为 null：直接改元素，或者赋一个长度为 N 的数组；长度不对，写入时抛出 `NinoError` |
 | 原始结构体里的指针和函数指针 | `bigint` | |
 | 原始结构体里的 `Int128`、`UInt128` | 由两半（`bigint`）组成的类 | |
 | `object` | `unknown` | 任何生成的 `[NinoType]`，按类型 ID |
@@ -243,6 +245,7 @@ mesh.indices = Int32Array.of(0, 1, 2);
 - 读出的 65 字节到 8 KB 的数组是一个共享的 64 KB 缓冲区上的视图：要转移它的 `.buffer`，先 `slice()`。
 - 在 Node 和 Chromium 中序列化都更快，在 Node 中反序列化大的数字数组也更快。但每个类型化数组都需要自己的底层存储，在很多读取场景里，创建它们的开销比复制省下的还多：Chromium 反序列化几 KB 的数字数组比读成 `number[]` 慢 2 到 3.3 倍（Arm64 上约 2 倍，x64 上最多 3.3 倍），数组和其他成员混合的数据最多慢 1.4 倍，每个对象只带一个短数组的小对象列表在两种引擎中都慢 5% 到 25%。所以它不是默认值：在序列化为主、或在 Node 中读取大数组的场景再打开。
 - `byte` 序列无论如何都是 `Uint8Array`。`bool`、`char`、`decimal`、`TimeSpan` 和枚举的序列仍是数组，Set 仍是 `Set`。
+- 固定大小缓冲区和内联数组里的数字，两种设置下都是类型化数组。
 
 ## 泛型类型 [#generics]
 
@@ -276,7 +279,7 @@ mesh.indices = Int32Array.of(0, 1, 2);
 
 ## TypeScript 不支持的内容 [#not-supported]
 
-除了[所有语言都不会生成的内容](/zh/docs/v4/advanced/codegen#not-generated)，TypeScript 还会跳过编码暂时没有 TypeScript 形式的成员：多维数组、`DateTimeOffset`、`BigInteger`、`Version`、`BitArray`、`TimeZoneInfo`、`Uri`、`CultureInfo`、`StringBuilder`、`Memory<T>`、`ReadOnlyMemory<T>`、`ReadOnlySequence<T>`、`PriorityQueue<TElement, TPriority>`、`ILookup` 和 `IGrouping`，以及超过 7 项的元组。包含它们的类型也一并跳过，并给出警告 NINOGEN002；含 `DateTimeOffset` 的原始结构体也一样（[原始结构体的字段](/zh/docs/v4/advanced/codegen#raw-struct-fields)）：`Date` 只到毫秒、读出来按 UTC，刻度和 kind 都回不来。
+除了[所有语言都不会生成的内容](/zh/docs/v4/advanced/codegen#not-generated)，TypeScript 还会跳过编码暂时没有 TypeScript 形式的成员：5 维及以上的数组、`DateTimeOffset`、`DateOnly`、`TimeOnly`、`Half`、`Rune`、`BigInteger`、`Version`、`BitArray`、`TimeZoneInfo`、`Uri`、`CultureInfo`、`StringBuilder`、`Memory<T>`、`ReadOnlyMemory<T>`、`ReadOnlySequence<T>`、`PriorityQueue<TElement, TPriority>`、`ILookup` 和 `IGrouping`，以及超过 7 项的元组。包含它们的类型也一并跳过，并给出警告 NINOGEN002；含 `DateTimeOffset` 的原始结构体也一样（[原始结构体的字段](/zh/docs/v4/advanced/codegen#raw-struct-fields)）：`Date` 只到毫秒、读出来按 UTC，刻度和 kind 都回不来。
 
 ## 性能 [#performance]
 

@@ -1,6 +1,6 @@
 ---
 title: Supported Types
-description: "Every type Nino can serialize: primitives, strings, tuples, BCL types such as BigInteger and Uri, collections, immutable collections and your own collection types."
+description: "Every type Nino can serialize: primitives, strings, tuples, BCL types such as BigInteger and Uri, arrays of any rank, generic, non-generic and immutable collections, and your own collection types."
 icon: Shapes
 ---
 
@@ -33,6 +33,7 @@ Nino supports all [unmanaged types](https://learn.microsoft.com/en-us/dotnet/csh
 - `DateTime`, `TimeSpan`, `Guid`
 - `System.Numerics` and Unity types such as `Vector3`, `Quaternion`, `Matrix4x4`
 - unmanaged structs, generic structs, record structs and generic record structs
+- inline arrays of unmanaged values (`[InlineArray(N)]`, .NET 8+) and fixed-size buffers (`fixed int X[N]`): all N elements, with no count in front ([Inline Arrays and Fixed-Size Buffers](/en/docs/v4/struct-layouts#inline-arrays))
 
 A few unmanaged types have their own portable format instead of raw bytes:
 - `DateTimeOffset`: UTC ticks plus the offset in minutes
@@ -53,7 +54,7 @@ The raw layout is the canonical 64-bit layout. On runtimes that lay a struct out
 
 ### Other Built-in Types
 - `Nullable<T>` (`T?`) of any serializable `T`, and `NinoNullable<T>` of an unmanaged `T`, written as its memory in a format of its own ([Nullable Values](/en/docs/v4/nullable-values))
-- `ValueTuple` and `Tuple` with 1 to 7 elements; as a member or element of your own types (generated code), or as the type argument of a generic `[NinoType]`, a `ValueTuple` of eight elements or more too
+- `ValueTuple<...>` and `Tuple<...>` of any number of items
 - `KeyValuePair<TKey, TValue>`
 - `BigInteger` (its two's-complement bytes), `Version`, `Uri` (its original string, read back relative or absolute), `StringBuilder` (a `string` in its UTF-16 form; it reads either form), `BitArray`, `CultureInfo` (its name; on .NET 8 and later only a culture the runtime ships reads back, see [Untrusted Data](/en/docs/v4/security#guarantees)) and `TimeZoneInfo` (its id, plus its serialized form, adjustment rules included, for a custom zone; a system zone reads back as the reading machine's zone of that id)
 - `Lazy<T>`: its value, which serializing creates if it was not yet; read back as an already created `Lazy<T>`
@@ -62,13 +63,15 @@ The raw layout is the canonical 64-bit layout. On runtimes that lay a struct out
 ### Collection Types
 
 Nino supports the following collections, as long as their elements are serializable:
-- `T[]`, multi-dimensional arrays `T[,]`, `T[,,]`, `T[,,,]`, `ArraySegment<T>`, `Memory<T>`, `ReadOnlyMemory<T>` and `ReadOnlySequence<T>` (all with the bytes of a `T[]`)
+- `T[]`, and `ArraySegment<T>`, `Memory<T>`, `ReadOnlyMemory<T>` and `ReadOnlySequence<T>` with the same bytes; [multi-dimensional arrays](#arrays) and arrays of arrays
 - `List<T>`, `HashSet<T>`, `Queue<T>`, `Stack<T>`, `LinkedList<T>`, `SortedSet<T>`
 - `Dictionary<TKey, TValue>`, `SortedDictionary<TKey, TValue>`, `SortedList<TKey, TValue>`
 - `ConcurrentDictionary<TKey, TValue>`, `ConcurrentQueue<T>`, `ConcurrentStack<T>`, `ConcurrentBag<T>`, `BlockingCollection<T>`
-- `PriorityQueue<TElement, TPriority>` (projects targeting .NET 8 or later, which use the `net8.0`/`net10.0` build of Nino; not on .NET Standard, so not in Unity)
+- `PriorityQueue<TElement, TPriority>`, `FrozenSet<T>` and `FrozenDictionary<TKey, TValue>` (projects targeting .NET 8 or later, which use the `net8.0`/`net10.0` build of Nino; not on .NET Standard, so not in Unity)
+- `OrderedDictionary<TKey, TValue>` and `ReadOnlySet<T>` (.NET 10 or later)
 - every collection of `System.Collections.Immutable` with the [`Nino.Immutable`](#immutable-collections) package
 - Collection interfaces, `ILookup<TKey, TElement>`, `IGrouping<TKey, TElement>` and the read-only wrappers (see the table below)
+- the [non-generic collections](#non-generic-collections), such as `ArrayList` and `Hashtable`, and the [views](#views) of a dictionary or a `PriorityQueue`
 - Any other class implementing `ICollection<T>`, `IDictionary<TKey, TValue>` or `IProducerConsumerCollection<T>`
 
 A member declared as one of these types is read back as a concrete collection:
@@ -78,6 +81,8 @@ A member declared as one of these types is read back as a concrete collection:
 | `IEnumerable<T>`, `ICollection<T>`, `IList<T>`, `IReadOnlyCollection<T>`, `IReadOnlyList<T>` | `List<T>` |
 | `ISet<T>`, `IReadOnlySet<T>` (.NET 8+) | `HashSet<T>` |
 | `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | `Dictionary<TKey, TValue>` |
+| `IProducerConsumerCollection<T>` | `ConcurrentQueue<T>` |
+| `ReadOnlySet<T>` (.NET 10+) | a new `ReadOnlySet<T>` over a `HashSet<T>` |
 | `ReadOnlyDictionary<TKey, TValue>` | a new `ReadOnlyDictionary<TKey, TValue>` over a `Dictionary<TKey, TValue>` |
 | `ReadOnlyCollection<T>` | a new `ReadOnlyCollection<T>` over an array of the elements |
 | `ReadOnlyObservableCollection<T>` | a new `ReadOnlyObservableCollection<T>` over an `ObservableCollection<T>` |
@@ -95,6 +100,44 @@ Collections can be nested freely, for example:
 - `IDictionary<string, IList<List<bool>[]>[]>[]`
 
 </Callout>
+
+### Arrays
+
+An array may have up to 32 dimensions. A multi-dimensional array writes the length of each dimension, then its elements in row-major order, the last index changing fastest. An `int[2, 3]` is therefore not the bytes of an `int[6]`, nor of an `int[][]`: changing a stored member from one to another changes its format.
+
+- Lower bounds are not written. An array made by `Array.CreateInstance` with other lower bounds reads back starting at zero.
+- Unity 2022.3's IL2CPP can generate invalid C++ for code that names an array of rank 19 or higher, with or without Nino. Use fewer dimensions or an array of arrays there.
+
+### Non-Generic Collections
+
+The collections of `System.Collections` and `System.Collections.Specialized` serialize too: `ArrayList`, `Hashtable`, the non-generic `Queue`, `Stack`, `SortedList` and `OrderedDictionary`, `HybridDictionary`, `ListDictionary`, `StringCollection`, `StringDictionary` and `NameValueCollection`, and your classes derived from `CollectionBase` or `DictionaryBase`.
+
+Their items and keys are `object`s, so each follows the rule of an [`object`](#other-built-in-types) member: a value of a `[NinoType]`, written with its type id, or null. An `int` or a `string` in an `ArrayList`, or as the key of a `Hashtable`, throws `InvalidOperationException` when it is written. `StringCollection`, `StringDictionary` and `NameValueCollection` hold strings and take any.
+
+```csharp
+using System.Collections;
+
+[NinoType]
+public class Inventory
+{
+    public ArrayList Lines;   // new ArrayList { new OrderLine() } is fine, new ArrayList { 1 } throws
+    public IList More;        // read back as an ArrayList
+}
+```
+
+| Declared as | Read back as |
+| --- | --- |
+| `IEnumerable`, `ICollection`, `IList` | `ArrayList` |
+| `IDictionary` | `Hashtable` |
+| `IOrderedDictionary` | the non-generic `OrderedDictionary` |
+
+In new code, prefer a `List<T>` or a `Dictionary<TKey, TValue>` of the type you store: it takes every serializable type and writes no type id for a sealed class or a struct.
+
+### Dictionary and Queue Views [#views]
+
+A dictionary's `KeyCollection` (of `Dictionary`, `SortedDictionary`, `ReadOnlyDictionary` and .NET 10's `OrderedDictionary`) and a `PriorityQueue`'s `UnorderedItemsCollection` are written as a sequence of their items and read back as the same view, over a new dictionary or queue.
+
+A `ValueCollection` is written the same way but cannot be read: the data has no keys to rebuild its dictionary from, so reading it throws `NotSupportedException`. Warning [NINO046](/en/docs/v4/analyzers#nino046) names a member that is one or holds one. Declare a `List<TValue>`, or the dictionary itself.
 
 ### Immutable Collections
 
@@ -117,7 +160,7 @@ public sealed class Article
 }
 ```
 
-Each writes the bytes of its mutable counterpart (`List<T>`, `HashSet<T>`, `SortedSet<T>`, `Queue<T>`, `Stack<T>`, `Dictionary<TKey, TValue>`, `SortedDictionary<TKey, TValue>`), so a member can change between the two without changing the format. Sets and dictionaries are read with the default comparer, and the same key or element twice in the data throws a `NinoDataException`, as for a `HashSet<T>`.
+Each writes the bytes of its mutable counterpart (`List<T>`, `HashSet<T>`, `SortedSet<T>`, `Queue<T>`, `Stack<T>`, `Dictionary<TKey, TValue>`, `SortedDictionary<TKey, TValue>`), so a member can change between the two without changing the format. The builders (`ImmutableArray<T>.Builder`, `ImmutableDictionary<TKey, TValue>.Builder` and the others) are supported in the same way, and a member declared as an interface reads back as its hash-based or list collection: `IImmutableList<T>` as `ImmutableList<T>`, `IImmutableSet<T>` as `ImmutableHashSet<T>`, `IImmutableDictionary<TKey, TValue>` as `ImmutableDictionary<TKey, TValue>`, `IImmutableQueue<T>` as `ImmutableQueue<T>` and `IImmutableStack<T>` as `ImmutableStack<T>`. Sets and dictionaries are read with the default comparer, and the same key or element twice in the data throws a `NinoDataException`, as for a `HashSet<T>`.
 
 ### User Collections
 
@@ -151,13 +194,17 @@ These have no formatter; a member of such a type is skipped with warning NINO007
 - delegates, `Task`, pointers and other runtime-only types;
 - `Span<T>` and `ReadOnlySpan<T>`, which cannot be a member of a class anyway;
 - `Type`, on purpose: data that names the types to create is a well-known deserialization attack. Store a type id or name of your own and map it to the types you allow;
-- non-generic collections (`ArrayList`, `Hashtable`);
+- a class of your own that derives from `ArrayList`, `Hashtable` or another non-generic collection, or only implements a non-generic interface such as `IList`; `CollectionBase` and `DictionaryBase` are [supported](#non-generic-collections) as base classes;
 - collections Nino cannot create or fill: an abstract collection class (`abstract class Bag : ICollection<int>`), a collection without a public constructor callable without arguments or a [`[NinoFactory]`](/en/docs/v4/pooling#creating-instances-with-ninofactory) method, a struct collection (`struct Ring : IList<int>`), and a type implementing `ICollection<T>` for two different `T`;
 - Unity and Godot **classes** (`Texture2D`, `ScriptableObject`, `Node`, `Resource`...), except Unity's `AnimationCurve`, `Gradient` and `RectOffset` ([Unity Classes](/en/docs/v4/advanced/unity#unity-classes)); their unmanaged structs are supported.
 
 `System.Numerics.Vector<T>` is refused outright, alone or inside any type (an array, a collection, a tuple, a plain struct): error NINO029 as you type, and `NotSupportedException` at run time. It is 16, 32 or 64 bytes, chosen by the CPU, so no host could read every other host's bytes; store a fixed number of lanes instead ([`Vector<T>` Is Not Serializable](/en/docs/v4/struct-layouts#vector-t)). `Vector64<T>` to `Vector512<T>` are supported.
 
-<Callout type="info" title="On rc.4 and earlier">
+An inline array of a type that is not unmanaged (`[InlineArray(3)] struct Names { string _item; }`) is refused too: error NINO047 as you type, and `NotSupportedException` at run time. Use an array, or register a [custom formatter](/en/docs/v4/custom-formatters) for it.
+
+<Callout type="info" title="On earlier release candidates">
+
+Supported since 4.0.0-rc.11: arrays of rank 5 to 32, `Tuple<...>` of eight items or more, the non-generic collections, the views, `FrozenSet<T>`, `FrozenDictionary<TKey, TValue>`, `ReadOnlySet<T>`, members declared as `IProducerConsumerCollection<T>`, and the interfaces and builders of `Nino.Immutable`.
 
 The BCL classes (`BigInteger` to `Lazy<T>`), `Memory<T>`, `ReadOnlyMemory<T>`, `ReadOnlySequence<T>`, `BlockingCollection<T>`, `ILookup`, `IGrouping`, `ReadOnlyCollection<T>`, `ReadOnlyObservableCollection<T>` and the immutable collections of `Nino.Immutable` other than `ImmutableArray<T>` and `ImmutableList<T>` are supported since 4.0.0-rc.5.
 

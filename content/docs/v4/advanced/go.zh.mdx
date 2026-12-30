@@ -26,7 +26,7 @@ go get github.com/JasonXuDeveloper/Nino/runtimes/go/v4@v%NINO_VERSION%
 - `NinoLayout()`，返回 .NET 为这个类型发布的布局；`NinoTypeName()`；能按类型 ID 写出的类还有 `NinoTypeID()`；
 - `ReadX` 和 `WriteX` 函数，写法和运行时里手写的示例一样：连续的一段固定大小成员只做一次边界检查，不用反射，也不经函数值或接口调用，每个类的主体、集合的每个元素都直接调用读写函数（嵌套到 128 层的主体交给运行时的 `Class`，和 .NET 一样推迟处理）。
 
-密封类生成 `*X`（nil 表示 null），结构体生成 `X`。能放多种类型的槽位（抽象类、接口、非密封类）生成一个接口，每个允许的类型实现一次。C# union 也生成接口，nil 表示空 union：分支是生成的结构体或类（`*Order`）时，这个类型自己实现接口；其他分支是一个装着 `Value` 的结构体（`ReplyInt32{Value: 42}`），`NinoUnionCase()` 返回分支的 .NET 类型名（见 [C# union](/zh/docs/v4/advanced/codegen#unions)）。枚举是带常量的具名整数类型。辅助类型叫 `NinoTuple2`……`NinoGrid`；用户类型的名字以 `Nino` 开头时加 `Type` 后缀，两个类型简单名相同时加命名空间前缀（`ShapesLeftItem`）。`[NinoFormerName]` 不写进 `nino` 标签：布局里只有旧名称的哈希，`NinoLayout()` 保留了这些哈希，所以键控类型照样能读旧名称下写出的数据。
+密封类生成 `*X`（nil 表示 null），结构体生成 `X`。能放多种类型的槽位（抽象类、接口、非密封类）生成一个接口，每个允许的类型实现一次。C# union 也生成接口，nil 表示空 union：分支是生成的结构体或类（`*Order`）时，这个类型自己实现接口；其他分支是一个装着 `Value` 的结构体，直接放进接口会引起分配的就用指针（`&ReplyInt32{Value: 42}`），`NinoUnionCase()` 返回分支的 .NET 类型名（见 [C# union](/zh/docs/v4/advanced/codegen#unions)）。枚举是带常量的具名整数类型。辅助类型叫 `NinoTuple2`……`NinoGrid`；用户类型的名字以 `Nino` 开头时加 `Type` 后缀，两个类型简单名相同时加命名空间前缀（`ShapesLeftItem`）。`[NinoFormerName]` 不写进 `nino` 标签：布局里只有旧名称的哈希，`NinoLayout()` 保留了这些哈希，所以键控类型照样能读旧名称下写出的数据。
 
 ```go
 var buf []byte
@@ -69,6 +69,8 @@ data, err = nino.MarshalAs[Animal](a) // 多态根，按类型 ID 写出
 
 类型用 `NinoLayout() string` 方法声明自己在 .NET 里的形状：返回 .NET 为它发布的[布局](/zh/docs/v4/evolving-data#layout-metadata)（`format=`、`header=`、`id=`、`deferrable=`、`members=`），或其中几部分。给了 `members=`，就拿它核对标签：成员数量、每个字段的编码和键。多态类型用 `nino.Register` 注册一次；槽位只读已注册、且实现了槽位接口的类型。
 
+原始类型的数组字段（`[3]int32`）对应固定大小缓冲区（`fixed int X[3]`），只有一个数组字段的结构体对应内联数组（`[InlineArray(3)]`）：N 个值，不写长度。.NET 的数组和列表带长度，对应切片。
+
 二进制格式表达不了的写法（`int` 字段，它没有固定大小；`omitempty`；`trackReferences=true` 的类型）会在读写第一个字节之前返回 `*nino.TagError`，错误里指明是哪个字段。每个类型的读写计划只构建一次，之后缓存；这样序列化的耗时是生成代码的几倍，但仍比 `encoding/json` 快。结构体标签还不支持多维数组、分组、`BitArray`、`TimeZoneInfo`、自定义格式化器和带成员的 `[NinoType]` 集合。完整的标签说明和每种编码对应的 Go 类型见运行时的 [README](https://github.com/JasonXuDeveloper/Nino/tree/main/runtimes/go#struct-tags)。
 
 ## 字符串 [#strings]
@@ -97,7 +99,7 @@ half := nino.HalfOf(1.5)                                           // Half
 version := &nino.Version{Major: 4, Minor: 0, Build: -1, Revision: -1} // 4.0
 ```
 
-时间超出 .NET 的范围时，`DateTimeOf` 和 `DateTimeOffsetOf` 返回 false；偏移不是整分钟或超过 ±14 小时，`DateTimeOffsetOf` 也返回 false。转回 Go 类型：`DateTime.Time()`、`TimeSpan.Duration()`（超出 `time.Duration` 的范围时第二个返回值为 false）、`DateTimeOffset.Time()`、`Decimal.String()`（或 `Coefficient()` 和 `Scale()`）、`Guid.String()`、`Int128.Big()`、`Half.Float32()`。`DateOnly` 和 `TimeOnly` 分别是天数和 tick 数（`nino.DateOnly(自 0001-01-01 起的天数)`）。在[原始结构体](/zh/docs/v4/advanced/codegen#raw-struct-fields)里，`nint` 是 `int64`，`nuint`、指针和函数指针是 `uint64`，`DateTimeOffset` 是结构体 `{ DateTime, OffsetMinutes }`，原始类型 `T` 的 `T?` 是 `*T`。
+时间超出 .NET 的范围时，`DateTimeOf` 和 `DateTimeOffsetOf` 返回 false；偏移不是整分钟或超过 ±14 小时，`DateTimeOffsetOf` 也返回 false。转回 Go 类型：`DateTime.Time()`、`TimeSpan.Duration()`（超出 `time.Duration` 的范围时第二个返回值为 false）、`DateTimeOffset.Time()`、`Decimal.String()`（或 `Coefficient()` 和 `Scale()`）、`Guid.String()`、`Int128.Big()`、`Half.Float32()`。`DateOnly` 和 `TimeOnly` 分别是天数和 tick 数（`nino.DateOnly(自 0001-01-01 起的天数)`）。在[原始结构体](/zh/docs/v4/advanced/codegen#raw-struct-fields)里，`nint` 是 `int64`，`nuint`、指针和函数指针是 `uint64`，`DateTimeOffset` 是结构体 `{ DateTime, OffsetMinutes }`，原始类型 `T` 的 `T?` 是 `*T`。固定大小缓冲区和内联数组的字段是 Go 数组（`[3]int32`），元素是 `T?` 时用 `nino.NullableSlot[T]`。
 
 可空的数字、日期或原始结构体，每种[编码](/zh/docs/v4/nullable-values#other-languages)在 Go 里各有一个类型：单个 `T?`（成员、字典的键或值）是 `*T`；作为任何集合元素的 `T?` 是 `nino.NullableSlot[T]`（`int?[]`、`List<int?>` 或 `HashSet<int?>` 是 `[]nino.NullableSlot[int32]`，`int?[,]` 是 `*NinoGrid[nino.NullableSlot[int32]]`）；`NinoNullable<T>` 是 `nino.NinoNullable[T]`。后两个是值类型 `struct { HasValue bool; Value T }`，零值表示没有值：`nino.NullableSlotOf(v)` 和 `nino.NinoNullableOf(v)` 装入 `v`，`Get()` 返回值和有没有值，数字的切片整块读写（`ReadNullableSlots` / `WriteNullableSlots`、`ReadNinoNullables` / `WriteNinoNullables`）。结构体标签认得这两个类型：`[]nino.NullableSlot[T]` 字段表示装 `T?` 的集合，`[]*T` 则是每个元素一个单个 `T?`。
 

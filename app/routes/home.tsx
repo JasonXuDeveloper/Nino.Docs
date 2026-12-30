@@ -22,6 +22,7 @@ import {
   HomeUseCases,
   homeFaq,
 } from '@/components/home-sections';
+import { analyzerRuleCount } from '@/lib/analyzer-count';
 import {
   build,
   headlineLibs,
@@ -149,7 +150,7 @@ const copy: Record<
       {
         icon: ListChecks,
         label: 'Mistakes caught as you type',
-        text: '44 analyzer rules, many with a code fix; nino-gen inspect shows what a message holds, byte by byte.',
+        text: `${analyzerRuleCount} analyzer rules, many with a code fix; nino-gen inspect shows what a message holds, byte by byte.`,
       },
     ],
     claims: [
@@ -249,7 +250,7 @@ const copy: Record<
       {
         icon: ListChecks,
         label: '写代码时就发现错误',
-        text: '44 条分析器规则，许多带一键修复；nino-gen inspect 能逐字节解读一条消息。',
+        text: `${analyzerRuleCount} 条分析器规则，许多带一键修复；nino-gen inspect 能逐字节解读一条消息。`,
       },
     ],
     claims: [

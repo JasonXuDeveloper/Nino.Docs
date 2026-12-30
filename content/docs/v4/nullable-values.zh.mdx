@@ -147,16 +147,17 @@ rc.10 及更早的版本把带 `T?` 字段的非托管 `[NinoType]` 结构体逐
 - **存在字节只能是 0 或 1。** 单个 `T?`、集合里的每个槽位、密封类前面的那个字节，每次读都查，读到别的值就抛 [`NinoDataException`](/zh/docs/v4/security#ninodataexception)。`bool?` 的值字节不是 0 或 1 也一样。
 - **跨平台、跨运行时字节一致。** 有的运行时 `Nullable<T>` 的内存布局不同（32 位 x86、旧版 Mono），Nino 在那里逐个元素转换，写出的字节不变（[可移植的设计](/zh/docs/v4/platforms#portable-by-design)）。
 
-原始结构体和 `NinoNullable<T>` 都是整块拷贝，检查它们每次读都要花时间，所以由 [`NinoSettings.Untrusted`](/zh/docs/v4/security#untrusted-mode) 打开：
+集合的槽位、原始结构体和 `NinoNullable<T>` 都是整块拷贝。槽位的存在字节总会检查，其余的检查每次读都要花时间，由 [`NinoSettings.Untrusted`](/zh/docs/v4/security#untrusted-mode) 打开：
 
 <Matrix corner="输入" columns={['默认', 'Untrusted']} rows={[
   { label: <>存在字节不是 0 或 1：单个 <code>T?</code>、集合里的槽位、密封类</>, cells: ['yes', 'yes'] },
   { label: <><strong>原始结构体里</strong>的 <code>T?</code> 字段，标志不是 0 或 1</>, cells: ['no: 原样拷贝，不检查', 'yes'] },
   { label: <><code>NinoNullable&lt;T&gt;</code> 的存在标记不是 0 或 1、首字节以外有非零字节，或者没有值时值不全为零</>, cells: ['no: 原样拷贝，不检查', 'yes'] },
+  { label: <>集合的槽位、原始结构体的 <code>T?</code> 字段：填充不为零，或者没有值时值的位置不为零</>, cells: ['no', 'yes'] },
   { label: <>存在字节后面的值超出类型的范围：<code>DateTime</code> 超过 <code>DateTime.MaxValue</code>、<code>decimal</code> 的 scale 大于 28</>, cells: ['no', 'yes'] },
 ]} />
 
-`T?` 槽位和字段里的填充、没有值时值的位置，两种模式下都照数据原样读进来：它们不影响 `HasValue`，但对这样一个 null 调 `GetValueOrDefault()`，可能拿到数据里的内容。默认模式下，`NinoNullable<T>` 没有值时值位置上的内容也会留着，再写时原样写出。来源不可信的数据，务必打开 `Untrusted` 再读，完整的清单见[拒绝哪些数据](/zh/docs/v4/security#what-is-rejected)。
+`T?` 的填充和空值，Nino 写出来都是零。读到别的内容，说明数据是别的程序写的，或者是伪造的。默认模式会原样读进来：`HasValue` 不受影响，但对这样一个 null 调 `GetValueOrDefault()`，拿到的是数据里的内容。再写出去时，`T?` 会清零，`NinoNullable<T>` 则原样写出。`Untrusted` 模式直接拒绝。来源不可信的数据，务必打开 `Untrusted` 再读，完整的清单见[拒绝哪些数据](/zh/docs/v4/security#what-is-rejected)。
 
 ## `NinoNullable<T>` [#nino-nullable]
 
@@ -288,7 +289,7 @@ NinoNullable<long>[] totals = Array.ConvertAll(read, v => (NinoNullable<long>)v)
 | 原始 `T` 的 `T?` 作为原始结构体的字段 | `T \| null` | `*T` | `Option<T>` |
 | `NinoNullable<T>` | `NinoNullable<T>` | `nino.NinoNullable[T]` | `nino::NinoNullable<T>` |
 
-`int?[]`、`List<int?>` 或 `HashSet<int?>`，在三种语言里分别是 `NullableSlot<number>[]`（或 `Set<NullableSlot<number>>`）、`[]nino.NullableSlot[int32]` 和 `Vec<nino::NullableSlot<i32>>`。TypeScript 的这两个名字都是 `T | null` 的别名，只用来标明成员的编码。Go 的两个是值类型，有 `HasValue` 和 `Value`，每个元素不用一个指针：用 `nino.NullableSlotOf(v)`、`nino.NinoNullableOf(v)` 构造，数字的切片整块读写。在 Go 的结构体标签里，`[]nino.NullableSlot[T]` 表示装 `T?` 的集合，`[]*T` 则是每个元素一个单个 `T?`。三个运行时读 `NinoNullable<T>` 时总是全部检查，相当于 .NET 的 `Untrusted` 模式。各语言的细节：[TypeScript](/zh/docs/v4/advanced/typescript#type-mapping)、[Go](/zh/docs/v4/advanced/go#values)、[Rust](/zh/docs/v4/advanced/rust#types)。
+`int?[]`、`List<int?>` 或 `HashSet<int?>`，在三种语言里分别是 `NullableSlot<number>[]`（或 `Set<NullableSlot<number>>`）、`[]nino.NullableSlot[int32]` 和 `Vec<nino::NullableSlot<i32>>`。TypeScript 的这两个名字都是 `T | null` 的别名，只用来标明成员的编码。Go 的两个是值类型，有 `HasValue` 和 `Value`，每个元素不用一个指针：用 `nino.NullableSlotOf(v)`、`nino.NinoNullableOf(v)` 构造，数字的切片整块读写。在 Go 的结构体标签里，`[]nino.NullableSlot[T]` 表示装 `T?` 的集合，`[]*T` 则是每个元素一个单个 `T?`。三个运行时读 `T?` 槽位和 `NinoNullable<T>` 时总是全部检查，填充和空值也不例外，相当于 .NET 的 `Untrusted` 模式。各语言的细节：[TypeScript](/zh/docs/v4/advanced/typescript#type-mapping)、[Go](/zh/docs/v4/advanced/go#values)、[Rust](/zh/docs/v4/advanced/rust#types)。
 
 ## 常见陷阱 [#pitfalls]
 

@@ -1,6 +1,6 @@
 ---
 title: 支持的类型
-description: "Nino 能序列化的所有类型：基元类型、字符串、元组、BigInteger、Uri 等 BCL 类型、集合、不可变集合，以及你自己的集合类型。"
+description: "Nino 能序列化的所有类型：基元类型、字符串、元组、BigInteger、Uri 等 BCL 类型、任意维数的数组、泛型、非泛型和不可变集合，以及你自己的集合类型。"
 icon: Shapes
 ---
 
@@ -38,6 +38,7 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 - `DateTime`、`TimeSpan`、`Guid`
 - `System.Numerics` 以及 Unity 中的 `Vector3`、`Quaternion`、`Matrix4x4` 等类型
 - 非托管结构体、泛型结构体、记录结构体和泛型记录结构体
+- 元素为非托管类型的内联数组（`[InlineArray(N)]`，.NET 8+）和固定大小缓冲区（`fixed int X[N]`）：N 个元素全部写出，前面不写个数（[内联数组与固定大小缓冲区](/zh/docs/v4/struct-layouts#inline-arrays)）
 
 少数非托管类型有自己的可移植格式，不按原始字节写入：
 - `DateTimeOffset`：UTC 刻度（ticks）加上以分钟为单位的偏移
@@ -58,7 +59,7 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 
 ### 其他内置类型 [#other-built-in-types]
 - 任意可序列化类型 `T` 的 `Nullable<T>`（`T?`），以及非托管 `T` 的 `NinoNullable<T>`：按它的内存写，自成一种格式（[可空值](/zh/docs/v4/nullable-values)）
-- 1 到 7 个元素的 `ValueTuple` 和 `Tuple`；作为自己类型的成员或元素（生成代码），或作为泛型 `[NinoType]` 的类型实参时，8 个及以上元素的 `ValueTuple` 也支持
+- `ValueTuple<...>` 和 `Tuple<...>`，多少项都行
 - `KeyValuePair<TKey, TValue>`
 - `BigInteger`（写二进制补码字节）、`Version`、`Uri`（写原始字符串，读回时保持相对或绝对）、`StringBuilder`（按 UTF-16 形式的 `string` 写出，两种形式都能读）、`BitArray`、`CultureInfo`（写名称；在 .NET 8 及以上只能读回运行时自带的区域性，见[不可信数据](/zh/docs/v4/security#guarantees)）和 `TimeZoneInfo`（写 ID；自定义时区还写它的序列化形式，包括调整规则；系统时区读回的是读取方机器上同一 ID 的时区）
 - `Lazy<T>`：写入它的值（如果还没创建，序列化时会创建）；读回的是已经创建好值的 `Lazy<T>`
@@ -67,13 +68,15 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 ### 集合类型 [#collection-types]
 
 只要元素可以序列化，以下集合都支持：
-- `T[]`、多维数组 `T[,]`、`T[,,]`、`T[,,,]`、`ArraySegment<T>`、`Memory<T>`、`ReadOnlyMemory<T>` 和 `ReadOnlySequence<T>`（字节都与 `T[]` 相同）
+- `T[]`，以及字节与它相同的 `ArraySegment<T>`、`Memory<T>`、`ReadOnlyMemory<T>` 和 `ReadOnlySequence<T>`；[多维数组](#arrays)和交错数组
 - `List<T>`、`HashSet<T>`、`Queue<T>`、`Stack<T>`、`LinkedList<T>`、`SortedSet<T>`
 - `Dictionary<TKey, TValue>`、`SortedDictionary<TKey, TValue>`、`SortedList<TKey, TValue>`
 - `ConcurrentDictionary<TKey, TValue>`、`ConcurrentQueue<T>`、`ConcurrentStack<T>`、`ConcurrentBag<T>`、`BlockingCollection<T>`
-- `PriorityQueue<TElement, TPriority>`（目标框架为 .NET 8 及以上的项目，使用 Nino 的 `net8.0`/`net10.0` 版本；.NET Standard 中没有，因此 Unity 中也没有）
+- `PriorityQueue<TElement, TPriority>`、`FrozenSet<T>` 和 `FrozenDictionary<TKey, TValue>`（目标框架为 .NET 8 及以上的项目，使用 Nino 的 `net8.0`/`net10.0` 版本；.NET Standard 中没有，因此 Unity 中也没有）
+- `OrderedDictionary<TKey, TValue>` 和 `ReadOnlySet<T>`（.NET 10 及以上）
 - 安装 [`Nino.Immutable`](#immutable-collections) 后支持 `System.Collections.Immutable` 的所有集合
 - 集合接口、`ILookup<TKey, TElement>`、`IGrouping<TKey, TElement>` 和只读包装类型（见下表）
+- `ArrayList`、`Hashtable` 等[非泛型集合](#non-generic-collections)，以及字典和 `PriorityQueue` 的[视图](#views)
 - 其他实现了 `ICollection<T>`、`IDictionary<TKey, TValue>` 或 `IProducerConsumerCollection<T>` 的类
 
 声明为以下类型的成员，读回时得到的是具体的集合类型：
@@ -83,6 +86,8 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 | `IEnumerable<T>`、`ICollection<T>`、`IList<T>`、`IReadOnlyCollection<T>`、`IReadOnlyList<T>` | `List<T>` |
 | `ISet<T>`、`IReadOnlySet<T>`（.NET 8+） | `HashSet<T>` |
 | `IDictionary<TKey, TValue>`、`IReadOnlyDictionary<TKey, TValue>` | `Dictionary<TKey, TValue>` |
+| `IProducerConsumerCollection<T>` | `ConcurrentQueue<T>` |
+| `ReadOnlySet<T>`（.NET 10+） | 包装一个 `HashSet<T>` 的新 `ReadOnlySet<T>` |
 | `ReadOnlyDictionary<TKey, TValue>` | 包装一个 `Dictionary<TKey, TValue>` 的新 `ReadOnlyDictionary<TKey, TValue>` |
 | `ReadOnlyCollection<T>` | 包装一个元素数组的新 `ReadOnlyCollection<T>` |
 | `ReadOnlyObservableCollection<T>` | 包装一个 `ObservableCollection<T>` 的新 `ReadOnlyObservableCollection<T>` |
@@ -100,6 +105,44 @@ Nino 支持所有[非托管类型](https://learn.microsoft.com/zh-cn/dotnet/csha
 - `IDictionary<string, IList<List<bool>[]>[]>[]`
 
 </Callout>
+
+### 数组 [#arrays]
+
+数组最多 32 维。多维数组先写每一维的长度，再按行优先的顺序写元素（最后一个下标变得最快）。所以 `int[2, 3]` 的字节和 `int[6]`、`int[][]` 都不一样，已经存过数据的成员在它们之间改类型，格式就变了。
+
+- 不写下界。用 `Array.CreateInstance` 建的数组下界可以不为零，读回来一律从零开始。
+- Unity 2022.3 的 IL2CPP 遇到 19 维及以上的数组类型，可能生成编译不过的 C++，用不用 Nino 都一样。请减少维数，或者改用交错数组。
+
+### 非泛型集合 [#non-generic-collections]
+
+`System.Collections` 和 `System.Collections.Specialized` 里的集合也能序列化：`ArrayList`、`Hashtable`、非泛型的 `Queue`、`Stack`、`SortedList` 和 `OrderedDictionary`、`HybridDictionary`、`ListDictionary`、`StringCollection`、`StringDictionary`、`NameValueCollection`，以及你自己从 `CollectionBase` 或 `DictionaryBase` 派生的类。
+
+它们的元素和键都是 `object`，规则和 [`object`](#other-built-in-types) 成员一样：只能是 `[NinoType]` 的值（写入时带类型 ID）或 null。`ArrayList` 里放了 `int` 或 `string`，或者拿它们当 `Hashtable` 的键，写入时会抛 `InvalidOperationException`。`StringCollection`、`StringDictionary` 和 `NameValueCollection` 存的就是字符串，没有这个限制。
+
+```csharp
+using System.Collections;
+
+[NinoType]
+public class Inventory
+{
+    public ArrayList Lines;   // new ArrayList { new OrderLine() } 可以，new ArrayList { 1 } 会抛异常
+    public IList More;        // 读回来是 ArrayList
+}
+```
+
+| 声明类型 | 读回为 |
+| --- | --- |
+| `IEnumerable`、`ICollection`、`IList` | `ArrayList` |
+| `IDictionary` | `Hashtable` |
+| `IOrderedDictionary` | 非泛型的 `OrderedDictionary` |
+
+新代码建议直接用 `List<T>` 或 `Dictionary<TKey, TValue>`：凡是能序列化的类型都能放，密封类和结构体也不用写类型 ID。
+
+### 字典和队列的视图 [#views]
+
+字典的 `KeyCollection`（`Dictionary`、`SortedDictionary`、`ReadOnlyDictionary` 和 .NET 10 的 `OrderedDictionary`）以及 `PriorityQueue` 的 `UnorderedItemsCollection`，写出的是元素序列，读回来还是同一种视图，背后是新建的字典或队列。
+
+`ValueCollection` 也这样写，但读不回来：数据里没有键，没法重建字典，读取时抛 `NotSupportedException`。成员是这种类型，或者里面装着它，警告 [NINO046](/zh/docs/v4/analyzers#nino046) 会指出来。请改用 `List<TValue>`，或者直接用字典。
 
 ### 不可变集合 [#immutable-collections]
 
@@ -122,7 +165,7 @@ public sealed class Article
 }
 ```
 
-每种不可变集合写出的字节都与对应的可变集合（`List<T>`、`HashSet<T>`、`SortedSet<T>`、`Queue<T>`、`Stack<T>`、`Dictionary<TKey, TValue>`、`SortedDictionary<TKey, TValue>`）相同，所以成员在两者之间切换不会改变格式。Set 和字典读回时使用默认比较器；数据中出现重复的键或元素时会抛出 `NinoDataException`，与 `HashSet<T>` 一样。
+每种不可变集合写出的字节都与对应的可变集合（`List<T>`、`HashSet<T>`、`SortedSet<T>`、`Queue<T>`、`Stack<T>`、`Dictionary<TKey, TValue>`、`SortedDictionary<TKey, TValue>`）相同，所以成员在两者之间切换不会改变格式。各个 builder（`ImmutableArray<T>.Builder`、`ImmutableDictionary<TKey, TValue>.Builder` 等）同样支持。成员声明为接口时，`IImmutableList<T>` 读回为 `ImmutableList<T>`，`IImmutableSet<T>` 为 `ImmutableHashSet<T>`，`IImmutableDictionary<TKey, TValue>` 为 `ImmutableDictionary<TKey, TValue>`，`IImmutableQueue<T>` 为 `ImmutableQueue<T>`，`IImmutableStack<T>` 为 `ImmutableStack<T>`。Set 和字典读回时使用默认比较器；数据中出现重复的键或元素时会抛出 `NinoDataException`，与 `HashSet<T>` 一样。
 
 ### 自定义集合 [#user-collections]
 
@@ -156,13 +199,17 @@ public class MultiMap<TKey, TValue> : SortedDictionary<TKey, List<TValue>> { }
 - 委托、`Task`、指针等只在运行时有意义的类型；
 - 本来就不能作为类成员的 `Span<T>` 和 `ReadOnlySpan<T>`；
 - `Type`：故意不支持，让数据决定要创建哪个类型，是众所周知的反序列化攻击手法。请自己保存类型 ID 或名称，再映射到你允许的类型；
-- 非泛型集合（`ArrayList`、`Hashtable`）；
+- 你自己从 `ArrayList`、`Hashtable` 等非泛型集合派生的类，或者只实现了 `IList` 这类非泛型接口的类；从 `CollectionBase` 和 `DictionaryBase` 派生的[可以](#non-generic-collections)；
 - Nino 无法创建或填充的集合：抽象集合类（`abstract class Bag : ICollection<int>`）、既没有可无参调用的公共构造函数也没有 [`[NinoFactory]`](/zh/docs/v4/pooling#creating-instances-with-ninofactory) 方法的集合、结构体集合（`struct Ring : IList<int>`），以及对两个不同的 `T` 实现了 `ICollection<T>` 的类型；
 - Unity 和 Godot 的**类**（`Texture2D`、`ScriptableObject`、`Node`、`Resource` 等），Unity 的 `AnimationCurve`、`Gradient` 和 `RectOffset` 除外（[Unity 的类](/zh/docs/v4/advanced/unity#unity-classes)）；引擎的非托管结构体则支持。
 
 `System.Numerics.Vector<T>` 一律拒绝，无论单独出现还是在别的类型里（数组、集合、元组、普通结构体）：写代码时报错误 NINO029，运行时抛 `NotSupportedException`。它是 16、32 或 64 字节，由 CPU 决定，任何平台都没法读回所有其他平台写的字节；请改存固定数量的通道（见 [`Vector<T>` 不能序列化](/zh/docs/v4/struct-layouts#vector-t)）。`Vector64<T>` 到 `Vector512<T>` 是支持的。
 
-<Callout type="info" title="rc.4 及更早的版本">
+元素不是非托管类型的内联数组（`[InlineArray(3)] struct Names { string _item; }`）同样拒绝：写代码时报错误 NINO047，运行时抛 `NotSupportedException`。请改用数组，或者为它注册[自定义格式化器](/zh/docs/v4/custom-formatters)。
+
+<Callout type="info" title="更早的 rc 版本">
+
+从 4.0.0-rc.11 起支持：5 到 32 维数组、8 项及以上的 `Tuple<...>`、非泛型集合、视图、`FrozenSet<T>`、`FrozenDictionary<TKey, TValue>`、`ReadOnlySet<T>`、声明为 `IProducerConsumerCollection<T>` 的成员，以及 `Nino.Immutable` 的接口和 builder。
 
 BCL 类（从 `BigInteger` 到 `Lazy<T>`）、`Memory<T>`、`ReadOnlyMemory<T>`、`ReadOnlySequence<T>`、`BlockingCollection<T>`、`ILookup`、`IGrouping`、`ReadOnlyCollection<T>`、`ReadOnlyObservableCollection<T>`，以及 `Nino.Immutable` 中 `ImmutableArray<T>` 和 `ImmutableList<T>` 之外的不可变集合，从 4.0.0-rc.5 起支持。
 
